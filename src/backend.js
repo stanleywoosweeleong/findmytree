@@ -1,0 +1,43 @@
+import { createClient } from '@supabase/supabase-js';
+const config=window.FINDMYTREE_CONFIG||{};
+window.cloudEnabled=Boolean(config.supabaseUrl && config.publishableKey);
+if(window.cloudEnabled){
+  const client=createClient(config.supabaseUrl,config.publishableKey);
+  const unwrap=({data,error})=>{if(error)throw Error(error.message);return data;};
+  let authorities=[],memberships=[],session=null,isAdmin=false;
+  const treeColumns='id,authority_id,created,lat,lng,condition,data';
+  const flatten=row=>({species:'',state:'',district:'',town:'',road:'',landmark:'',...row.data,...Object.fromEntries(Object.entries(row).filter(([k])=>k!=='data')),authority:authorities.find(a=>a.id===row.authority_id)?.name||''});
+  async function all(table){let result=[];for(let from=0;;from+=200){const batch=unwrap(await client.from(table).select(table==='ft_trees'?treeColumns:'*').order('id').range(from,from+199));result.push(...batch);if(batch.length<200)return result;}}
+  async function identity(){const {data,error}=await client.auth.getSession();if(error)throw error;session=data.session;memberships=session?unwrap(await client.from('ft_memberships').select('authority_id').eq('user_id',session.user.id)):[];isAdmin=session?Boolean(unwrap(await client.from('ft_admins').select('user_id').eq('user_id',session.user.id)).length):false;return Boolean(session && (memberships.length||isAdmin));}
+  window.cloudAuth={
+    async init(){authorities=await all('ft_authorities');return identity();},
+    async login(){const response=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});if(!response.ok)throw Error('Unable to check sign-in service. Please try again.');if(!(await response.json()).external?.google)throw Error('Google sign-in is awaiting administrator configuration. Please contact the FindMyTree administrator.');unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}}));},
+    status(){return {signedIn:Boolean(session),isAdmin,email:session?.user.email};},
+    async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
+    async requestAccess(requested_authority){unwrap(await client.from('ft_access_requests').insert({requested_authority}));},
+    async review(userId,approve,authorityId){unwrap(await client.rpc('ft_review_access',{p_user_id:userId,p_approve:approve,p_authority_id:authorityId||null}));await identity();},
+    async addAuthority(name,state){unwrap(await client.from('ft_authorities').insert({name,state}));authorities=await all('ft_authorities');},
+    async joinAuthority(authority_id){unwrap(await client.from('ft_memberships').insert({user_id:session.user.id,authority_id}));await identity();},
+    async logout(){unwrap(await client.auth.signOut());memberships=[];session=null;isAdmin=false;},
+    authorities(staff=false){return authorities.filter(a=>!staff||memberships.some(m=>m.authority_id===a.id));}
+  };
+  window.cloudApi=async function(path,data){
+    if(!data){
+      if(path==='staff')return {authenticated:await identity()};
+      if(path==='trees')return (await all('ft_trees')).map(flatten);
+      if(path==='reports')return (await all('ft_reports')).map(flatten);
+      if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());const inspections=await identity()?unwrap(await client.from('ft_inspections').select('*').eq('tree_id',id).order('created',{ascending:false})):[];return {...flatten(tree),inspections};}
+    }
+    if(path==='trees'){
+      const {lat,lng,condition,authority_id,...details}=data;
+      const row=unwrap(await client.from('ft_trees').insert({authority_id,lat:+lat,lng:+lng,condition,data:details}).select('id').single());return row;
+    }
+    if(path==='reports'){
+      const {lat,lng,authority_id,tree_id,...details}=data,id=crypto.randomUUID();
+      unwrap(await client.from('ft_reports').insert({id,authority_id,tree_id:tree_id||null,lat:+lat,lng:+lng,data:details}));return {id};
+    }
+    if(path==='inspections')return {id:unwrap(await client.rpc('ft_record_inspection',{p_tree_id:data.tree_id,p_condition:data.condition,p_notes:data.notes,p_photo:data.photo||''}))};
+    if(path==='report-status'){const result=unwrap(await client.from('ft_reports').update({status:data.status}).eq('id',data.id).select('id').single());return result;}
+    throw Error('Unsupported operation.');
+  };
+}

@@ -13,3 +13,7 @@ jobs:
           node-version: '22'
       - run: python -m unittest discover -s tests -v
       - run: node --check static/app.js
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- static/backend.js
+      - run: sh tests/backend/run.sh

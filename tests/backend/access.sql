@@ -1,0 +1,75 @@
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id) values ('10000000-0000-0000-0000-000000000001'),('10000000-0000-0000-0000-000000000002');
+insert into public.ft_authorities(id,name) values ('20000000-0000-0000-0000-000000000001','Test Council A'),('20000000-0000-0000-0000-000000000002','Test Council B');
+insert into public.ft_memberships values ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'),('10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002');
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000001';
+insert into public.ft_trees(authority_id,lat,lng,condition,data) values ('20000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"A","landmark":"Gate","district":"A","town":"A"}') returning id as tree_id \gset
+select public.ft_record_inspection(:'tree_id','Monitor','Follow up','');
+do $$ begin
+ if (select condition from public.ft_trees limit 1)<>'Monitor' then raise exception 'Condition not updated'; end if;
+ if (select count(*) from public.ft_inspections)<>1 then raise exception 'Inspection missing'; end if;
+ begin
+ insert into public.ft_trees(authority_id,lat,lng,condition,data) values ('20000000-0000-0000-0000-000000000002',3,101,'Healthy','{"road":"A","landmark":"Gate","district":"A","town":"A"}');
+ raise exception 'Cross-authority creation was allowed';
+ exception when insufficient_privilege then null; end;
+ begin
+ insert into public.ft_memberships values ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002');
+ raise exception 'Self escalation was allowed';
+ exception when insufficient_privilege then null; end;
+end $$;
+set local role anon;
+insert into public.ft_reports(id,authority_id,tree_id,lat,lng,data) values ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001',:'tree_id',3,101,'{"road":"A","landmark":"Gate","problem":"Branch","description":"Broken"}');
+do $$ begin
+ begin perform * from public.ft_reports; raise exception 'Public read was allowed'; exception when insufficient_privilege then null; end;
+ begin update public.ft_reports set status='Resolved'; raise exception 'Public triage allowed'; exception when insufficient_privilege then null; end;
+end $$;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000002';
+do $$ begin
+ if (select count(*) from public.ft_reports)<>0 then raise exception 'Other council reports visible'; end if;
+ if (select count(*) from public.ft_inspections)<>0 then raise exception 'Other council notes visible'; end if;
+ update public.ft_reports set status='Resolved';
+ if found then raise exception 'Cross council update allowed'; end if;
+end $$;
+set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000001';
+update public.ft_reports set status='Investigating' where id='30000000-0000-0000-0000-000000000001';
+do $$ begin
+ if (select status from public.ft_reports limit 1)<>'Investigating' then raise exception 'Triage failed'; end if;
+end $$;
+rollback;
+-- Google identity alone grants no staff access; approval must be explicit.
+begin;
+insert into ft_private.admin_bootstrap values ('owner@example.test');
+insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values
+ ('40000000-0000-0000-0000-000000000001','owner@example.test',now(),'{"provider":"google"}'),
+ ('40000000-0000-0000-0000-000000000002','applicant@example.test',now(),'{"provider":"google"}');
+insert into public.ft_authorities(id,name) values ('50000000-0000-0000-0000-000000000001','Approval test council');
+set local role authenticated;
+set local request.jwt.claim.sub='40000000-0000-0000-0000-000000000002';
+set local request.jwt.claims='{"email":"applicant@example.test","app_metadata":{"provider":"google"}}';
+insert into public.ft_access_requests(requested_authority) values ('Approval test council');
+do $$ begin
+ if (select count(*) from public.ft_memberships)<>0 then raise exception 'Applicant has unapproved access'; end if;
+ begin perform public.ft_review_access('40000000-0000-0000-0000-000000000002',true,'50000000-0000-0000-0000-000000000001'); raise exception 'Self approval allowed'; exception when raise_exception then if sqlerrm<>'Administrator access required' then raise; end if; end;
+end $$;
+set local request.jwt.claim.sub='40000000-0000-0000-0000-000000000001';
+select public.ft_review_access('40000000-0000-0000-0000-000000000002',true,'50000000-0000-0000-0000-000000000001');
+set local request.jwt.claim.sub='40000000-0000-0000-0000-000000000002';
+do $$ begin
+ if (select count(*) from public.ft_memberships)<>1 then raise exception 'Approval did not grant membership'; end if;
+ if (select status from public.ft_access_requests)<>'Approved' then raise exception 'Approval status missing'; end if;
+end $$;
+set local request.jwt.claim.sub='40000000-0000-0000-0000-000000000001';
+select public.ft_review_access('40000000-0000-0000-0000-000000000002',false,null);
+set local request.jwt.claim.sub='40000000-0000-0000-0000-000000000002';
+do $$ begin if (select count(*) from public.ft_memberships)<>0 then raise exception 'Revocation failed'; end if; end $$;
+rollback;
+begin;
+insert into ft_private.admin_bootstrap values ('not-verified@example.test'),('wrong-provider@example.test');
+insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values
+ ('60000000-0000-0000-0000-000000000001','not-verified@example.test',null,'{"provider":"google"}'),
+ ('60000000-0000-0000-0000-000000000002','wrong-provider@example.test',now(),'{"provider":"email"}');
+do $$ begin if exists(select 1 from public.ft_admins where user_id in ('60000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002')) then raise exception 'Unverified administrator bootstrap allowed'; end if; end $$;
+rollback;

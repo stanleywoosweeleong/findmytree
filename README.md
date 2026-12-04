@@ -4,11 +4,15 @@
 
 GitHub Pages publishes `main` from the repository root. The root `index.html` opens `static/index.html`; relative assets work under `/findmytree/`. Pushes to `main` trigger GitHub’s built-in Pages publishing.
 
-**GitHub Pages mode is a local pilot:** tree records, inspections and reports persist only in the current browser. No login is required, no reports are delivered to authorities, and devices do not share data. Use **Export backup** to download your records; clearing browser data removes the local copy. Photo capacity is limited by browser storage. Backup restoration is not yet provided in the UI.
+**GitHub Pages now connects to the shared Supabase backend.** Tree records persist across devices; staff use Google sign-in followed by administrator-approved authority memberships. Reports are stored in the selected authority’s private inbox. Google OAuth credentials still need configuration before sign-in works; see the backend setup guide. The first administrator then adds councils and approves staff. Email alerts and automatic geographic routing are not enabled.
 
-The Python server mode below retains shared SQLite persistence and staff access checks. A shared multi-authority rollout needs a hosted backend; GitHub Pages cannot run Python. To test Pages mode locally, append `?mode=local` to the static app URL.
+The original browser-local pilot remains available only when Supabase connection settings are absent. Its records are not uploaded automatically. If old local records exist, use **Export previous local records** to preserve them. The Python server remains a separate optional backend for development.
 
 A mobile-friendly pilot for local authorities starting a tree inventory from zero. Register trees using phone GPS, a map pin, road/site and landmark; identify them on return visits using photographs. Automatically generated permanent IDs remain separate from coordinates.
+
+## Shared backend
+
+Supabase integration provides shared records, Google sign-in with administrator approval, authority-scoped permissions and private report/inspection access. Follow [backend setup](supabase/README.md). Set the public connection settings in `static/config.js`; an unconfigured GitHub Pages deployment continues to use the explicitly labelled local pilot. Existing local records are not uploaded automatically.
 
 ## Run
 
@@ -33,7 +37,7 @@ GPS requires HTTPS except on localhost. The map uses Leaflet from unpkg and Open
 - Public reports for existing or unregistered trees, reference receipts, protected staff inbox and review statuses.
 - Shared SQLite persistence and server-side validation; staff mutations and report details require an access key.
 
-## Pilot boundaries
+## Python pilot boundaries
 
 This is a working pilot, not a public production deployment. Staff share one access key; it is held in browser session storage. All staff can access all districts. Tree records and inspection notes/photos are public, so do not enter personal or sensitive information in them. Public reports are staff-only. Use a controlled pilot dataset.
 

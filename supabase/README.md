@@ -1,0 +1,48 @@
+# Shared backend setup
+
+The GitHub Pages UI uses Supabase Auth and Postgres directly with a public publishable key. RLS enforces authority membership independently of browser code. No service-role key belongs in the frontend, GitHub repository, or browser.
+
+## Live project
+
+The FindMyTree project is `lykqikjuzzlghjwdolpo` in Singapore. All migrations are applied. Public connection settings are in `static/config.js`. The private bootstrap allowlist contains the owner-provided Gmail address, configured directly in the database rather than published in source.
+
+## Enable Google login (remaining deployment step)
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Configure branding/audience with basic `openid`, email and profile scopes only.
+2. Authorized JavaScript origin: `https://stanleywoosweeleong.github.io`.
+3. Authorized redirect URI: `https://lykqikjuzzlghjwdolpo.supabase.co/auth/v1/callback`.
+4. In [Supabase Google provider settings](https://supabase.com/dashboard/project/lykqikjuzzlghjwdolpo/auth/providers?provider=Google), enable Google and paste the client ID and secret. Keep the secret out of GitHub, frontend configuration, screenshots and chat.
+5. In [Supabase URL configuration](https://supabase.com/dashboard/project/lykqikjuzzlghjwdolpo/auth/url-configuration), set Site URL and add redirect URL `https://stanleywoosweeleong.github.io/findmytree/static/`.
+6. Allow new Google sign-ups so applicants can request approval. Disable unused email/password sign-in. If the Google OAuth application is in testing mode, add the administrator and pilot applicants as Google test users; publish the OAuth consent configuration when ready for broader use.
+
+The bootstrap owner signs in through Google with a verified email. An Auth trigger creates their administrator flag only when the server-controlled provider is Google and the verified email matches the private allowlist. No other Google login grants staff or administrator privileges automatically.
+
+## Administrator workflow
+
+1. Sign in with the bootstrap Google account and open **Staff approvals**.
+2. Add the actual council(s), then use **Grant myself field access** for councils where the administrator also needs to register or inspect trees.
+3. Other users sign in with Google and submit their council/organisation name. They remain pending and cannot write tree records or read private reports.
+4. Assign a council and approve the request. The user reloads the app to see staff controls. Reject / revoke removes all council memberships for that applicant immediately at the database level.
+
+Only a project owner can add another bootstrap administrator through SQL. Ordinary approval only grants council membership, never administrator privileges. No invitation emails are sent.
+
+For another deployment, apply all migration files in order, configure an owner email in `ft_private.admin_bootstrap`, and replace the public URL/key in `static/config.js`. Build using `npm ci && npm run build` and push source, lockfile and generated bundle together.
+
+## Access model
+
+- Anyone: read authority names and public tree records; submit a report to a chosen authority. No report-list or inspection-note access.
+- Assigned staff: register trees, inspect trees and triage reports in their assigned authorities. Memberships cannot be edited by app users.
+- Reports concerning registered trees must match the tree's authority (composite foreign key). Reports about unregistered trees require an authority selection. These selections are not verified geographic boundaries.
+- Inspections are immutable through the client API. The inspection RPC updates the current tree condition and adds history atomically under invoker rights/RLS.
+- Only condition and report status are client-updateable; authority, authorship, location and timestamps cannot be reassigned through updates.
+- Public records exclude staff user IDs. Inspection authorship is visible only to assigned staff.
+
+## Verification
+
+`sh tests/backend/run.sh` launches an isolated PostgreSQL 17 container and tests actual policies: cross-authority writes, self-escalation, public report privacy, private inspection notes and staff triage. It uses a minimal Auth UID function, not production credentials. Run live Auth/Data API smoke tests after applying the migration as well.
+
+## Operational limits
+
+Photos are compressed JPEGs stored alongside records in Postgres for the pilot. Move them to access-controlled object storage before a large rollout. Lists are fetched in pages but the entire inventory is rendered; use viewport queries for large inventories. Public report submission currently requires no login: add an Edge Function with CAPTCHA and rate limiting before advertising the service widely. Database constraints cap each report's size, but are not abuse prevention. Set backup/retention policies and usage alerts in the project dashboard. No email alerts or automatic boundary routing are enabled.
+
+Local browser records remain on their original devices. They are not automatically uploaded when shared mode is enabled; export and review them before a deliberate import. The Python SQLite server remains an optional development fallback and is separate from the Supabase data store.

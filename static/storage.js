@@ -1,6 +1,6 @@
 /* GitHub Pages has no server. This explicit local pilot adapter preserves the
    server API contract without claiming shared storage or staff authentication. */
-window.localPilot = location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).get('mode') === 'local';
+window.localPilot = !(window.FINDMYTREE_CONFIG?.supabaseUrl && window.FINDMYTREE_CONFIG?.publishableKey) && (location.hostname.endsWith('.github.io') || new URLSearchParams(location.search).get('mode') === 'local');
 window.localPilotApi = async function(path, data) {
   const key = 'findmytree-pilot-v1';
   const state = JSON.parse(localStorage.getItem(key) || '{"trees":[],"reports":[],"inspections":[]}');
