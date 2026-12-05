@@ -91,7 +91,7 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   await a.page.locator('#totalNote').filter({hasText:'+1 hidden'}).waitFor();
   assert.equal(await a.page.locator('#total').innerText(),'2');
   await a.page.getByRole('button',{name:'Show this record again'}).click();
-  await a.page.locator('#totalNote').filter({hasText:'Building the inventory'}).waitFor();
+  await a.page.locator('#totalNote').filter({hasText:'Building the inventory'}).waitFor({state:'attached'});
   assert.equal(await a.page.locator('#total').innerText(),'3');
   assert.deepEqual(a.errors,[]);await a.context.close();
 

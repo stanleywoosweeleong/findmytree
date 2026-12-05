@@ -124,3 +124,11 @@
 .growth-item small{color:#829078}
 .growth-notes{white-space:pre-wrap;margin:6px 0}
 .growth-item .detail-photo{margin-top:8px;max-height:150px;width:auto;max-width:100%}
+@media(max-width:700px){
+ .brand{flex-shrink:0}
+ .account-box:not(.signed-in) #accountStatus{display:none}
+ .account-box .staff{overflow:hidden;text-overflow:ellipsis;max-width:60vw}
+ .sidebar nav{justify-content:center}
+ .sidebar .nav{max-width:110px}
+}
+@media(max-width:700px){#totalNote:not(.alert){display:none}}
