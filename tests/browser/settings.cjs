@@ -12,7 +12,7 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
 
   // Every language has every English entry, and the guides line up.
   const missing=await page.evaluate(()=>{const I=window.I18N,cur=I.lang,res=[];const probe=['nav.trees','help.sections','about.sections','set.title','fb.title','sync.allSynced.short','count.trees','cond.Needs attention'];
-   for(const l of Object.keys(I.LANGS)){I.set(l);for(const k of probe){const v=I.t(k);if(v===k)res.push(l+':'+k);}if(I.t('help.sections').length!==8||I.t('about.sections').length!==9)res.push(l+': sections');}I.set(cur);return res;});
+   for(const l of Object.keys(I.LANGS)){I.set(l);for(const k of probe){const v=I.t(k);if(v===k)res.push(l+':'+k);}if(I.t('help.sections').length!==8||I.t('about.sections').length!==10)res.push(l+': sections');}I.set(cur);return res;});
   assert.deepEqual(missing,[],'translations complete');
 
   // Phone tab bar for a visitor: Trees, My trees, Help, Settings. No double-tap zoom.

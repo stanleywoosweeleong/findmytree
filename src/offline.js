@@ -5,9 +5,14 @@ export function createStore(){
  async function run(name,mode,action){const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction(name,mode);let result;const req=action(tx.objectStore(name));req.onsuccess=()=>{result=req.result;};tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(Error('Could not save on this device. Free storage space, then try again. Your form has not been submitted.'));});}
  return {get:key=>run('cache','readonly',s=>s.get(key)),put:(key,value)=>run('cache','readwrite',s=>s.put(value,key)),del:key=>run('cache','readwrite',s=>s.delete(key)),entries:()=>run('queue','readonly',s=>s.getAll()),save:item=>run('queue','readwrite',s=>s.put(item))};
 }
+import { publicSubmit } from './human.js';
+const NOT_CHECKED='Not sent yet: it needs a quick person check. Open Sync status and tap Retry upload.';
 const networkError=e=>!navigator.onLine||/fetch|network|timeout|abort|load failed/i.test(e.message||'');
-export function installOffline(client){
+export function installOffline(client,config={}){
  const db=createStore(),auth=window.cloudAuth,onlineApi=window.cloudApi,onlineInit=auth.init.bind(auth),onlineLogout=auth.logout.bind(auth);
+ // When a visitor closes the person check, background syncs stop asking for ten
+ // minutes; Retry or a new report asks again.
+ let declinedAt=0;
  let syncing=false,shellReady=false,identityOffline=false,connectionLost=false,lastSync='';
  const owner=()=>auth.status().userId||null;
  const notify=()=>window.dispatchEvent(new Event('fieldqueuechange'));
@@ -41,7 +46,7 @@ export function installOffline(client){
   if(data&&['trees','inspections','reports'].includes(path)){
    if(path!=='reports'&&!owner())throw Error('Sign in with Google while online before mapping trees.');
    const item={id:crypto.randomUUID(),kind:path,data:structuredClone(data),owner:owner(),recordedAt:new Date().toISOString(),status:'pending',error:''};
-   await db.save(item);notify();void sync();return {id:item.id,queued:true};
+   await db.save(item);notify();if(path==='reports')declinedAt=0;void sync();return {id:item.id,queued:true};
   }
   if(data){if(!navigator.onLine||identityOffline)throw Error('This action requires a connection. Field registrations, inspections and reports can be saved offline.');return onlineApi(path,data);}
   if(path==='staff')return {authenticated:Boolean(owner())};
@@ -67,9 +72,14 @@ export function installOffline(client){
     for(const item of items){
      if(item.owner!==null&&item.owner!==owner())continue;
      if(item.kind==='inspections'||item.data.tree_id){const parent=(await db.entries()).find(i=>i.id===item.data.tree_id);if(parent&&parent.status!=='synced'){item.error='Waiting for its tree registration to sync.';await db.save(item);continue;}}
+     const checked=item.kind==='reports'&&!owner()&&Boolean(config.turnstileSiteKey);
+     if(checked&&Date.now()-declinedAt<600000){item.status='attention';item.error=NOT_CHECKED;await db.save(item);notify();continue;}
      try{
-      const {error}=await client.rpc('ft_sync_record',{p_id:item.id,p_kind:item.kind,p_data:item.data,p_recorded_at:item.recordedAt});
-      if(error)throw Object.assign(Error(error.message),{code:error.code});
+      if(checked)await publicSubmit(config,'report',{p_id:item.id,p_data:item.data,p_recorded_at:item.recordedAt});
+      else{
+       const {error}=await client.rpc('ft_sync_record',{p_id:item.id,p_kind:item.kind,p_data:item.data,p_recorded_at:item.recordedAt});
+       if(error)throw Object.assign(Error(error.message),{code:error.code});
+      }
       // Refresh the cached tree before discarding a queue photo/body.
       if(item.kind==='trees'){
        const list=(await db.get('trees'))||[];
@@ -85,7 +95,11 @@ export function installOffline(client){
        let claim={error:true};try{claim=await client.rpc('ft_tree_planting',{p_tree_id:item.id});}catch{}
        if(!claim.error&&Array.isArray(claim.data)&&!claim.data.length)item.error='Tree uploaded, but your planting claim was not accepted. A claim needs a photo and GPS accurate to ±30 m. Open Help → Send feedback if you need help.';
       }
-     }catch(e){item.status=networkError(e)?'pending':'attention';item.error=networkError(e)?'Connection interrupted. Safe on this device; retry when connected.':e.message;if(networkError(e))connectionLost=true;}
+     }catch(e){
+      if(e.code==='declined'){declinedAt=Date.now();item.status='attention';item.error=NOT_CHECKED;}
+      else if(e.code==='captcha'){declinedAt=Date.now();item.status='attention';item.error=e.message;}
+      else{item.status=networkError(e)?'pending':'attention';item.error=networkError(e)?'Connection interrupted. Safe on this device; retry when connected.':e.message;if(networkError(e))connectionLost=true;}
+     }
      await db.save(item);notify();if(connectionLost)break;
     }
     lastSync=new Date().toISOString();
@@ -98,7 +112,7 @@ export function installOffline(client){
   sync,
   async state(){const hiddenPending=(await db.entries()).filter(i=>i.owner!==null&&i.owner!==owner()&&i.status!=='synced').length;return {hiddenPending,online:navigator.onLine&&!connectionLost,syncing,shellReady,identityOffline,lastSync,items:await mine()};},
   async export(){const contents={exportedAt:new Date().toISOString(),records:await mine()};const url=URL.createObjectURL(new Blob([JSON.stringify(contents,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='findmytree-field-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
-  async retry(id){const i=(await mine()).find(i=>i.id===id);if(i&&i.status!=='synced'){i.status='pending';i.error='';await db.save(i);}await sync();},
+  async retry(id){declinedAt=0;const i=(await mine()).find(i=>i.id===id);if(i&&i.status!=='synced'){i.status='pending';i.error='';await db.save(i);}await sync();},
   async start(){
    await db.get('profile');
    if('serviceWorker' in navigator){try{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;shellReady=true;notify();}catch{shellReady=false;notify();}}

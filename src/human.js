@@ -1,0 +1,46 @@
+// Cloudflare Turnstile "person check" for visitors who are not signed in.
+// Used only when config.turnstileSiteKey is set. A small dialog opens on top of
+// whatever is open; usually the check passes in a second or two without a tap. Resolves with a one-use token; rejects with code 'declined'
+// (closed by the visitor) or 'unavailable' (script blocked or offline).
+const SCRIPT='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let loading=null;
+function load(){
+ if(window.turnstile)return Promise.resolve(window.turnstile);
+ return loading ||= new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src=SCRIPT;s.async=true;
+  s.onload=()=>window.turnstile?resolve(window.turnstile):reject(Error('unavailable'));
+  s.onerror=()=>{loading=null;reject(Error('unavailable'));};
+  document.head.append(s);
+ });
+}
+const fail=(message,code)=>Object.assign(Error(message),{code});
+export async function humanCheck(siteKey){
+ let ts;
+ try{ts=await load();}catch{throw fail('The person check could not load. Check your connection and try again.','unavailable');}
+ const dialog=document.createElement('dialog');dialog.className='human-check';
+ dialog.innerHTML='<p class="human-title">Checking before sending…</p><p class="hint">This keeps automated spam out of the tree records. If a box appears, tap it.</p><div class="human-widget"></div><button type="button" class="human-cancel">Cancel</button>';
+ document.body.append(dialog);
+ return new Promise((resolve,reject)=>{
+  let id,done=false;
+  const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);try{if(id!==undefined)ts.remove(id);}catch{}dialog.close();dialog.remove();ok?resolve(value):reject(value);};
+    const timer=setTimeout(()=>finish(false,fail('The person check took too long. Please try again.','unavailable')),120000);
+  dialog.querySelector('.human-cancel').onclick=()=>finish(false,fail('Not sent: the person check was closed.','declined'));
+  dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false,fail('Not sent: the person check was closed.','declined'));});
+  // Shown at once (a hidden widget may not run); it closes by itself when the check passes.
+  dialog.showModal();
+  try{
+   id=ts.render(dialog.querySelector('.human-widget'),{sitekey:siteKey,appearance:'interaction-only',
+    callback:token=>finish(true,token),
+    'error-callback':()=>{finish(false,fail('The person check did not pass. Please try again.','unavailable'));return true;},
+    'expired-callback':()=>{try{ts.reset(id);}catch{}},
+    'unsupported-callback':()=>finish(false,fail('This browser cannot run the person check. Sign in with Google to send instead.','unavailable'))});
+  }catch{finish(false,fail('The person check could not load. Check your connection and try again.','unavailable'));}
+ });
+}
+// Sends a signed-out report or feedback through the "public-submit" function.
+export async function publicSubmit(config,kind,record){
+ const token=await humanCheck(config.turnstileSiteKey);
+ const res=await fetch(config.supabaseUrl+'/functions/v1/public-submit',{method:'POST',headers:{'content-type':'application/json',apikey:config.publishableKey},body:JSON.stringify({kind,token,record}),signal:AbortSignal.timeout(20000)});
+ let body={};try{body=await res.json();}catch{}
+ if(!res.ok)throw fail(body.error||'Could not send. Please try again.',body.code==='captcha'?'captcha':'refused');
+}

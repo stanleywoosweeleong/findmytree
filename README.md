@@ -79,6 +79,7 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - Names and email addresses of the people who add records are not shown publicly.
 - **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it under **Staff approvals → Tester feedback**.
 - Hourly limits stop flooding: 100 trees and 150 observations per account; 30 reports and 10 feedback messages per account or connection, with an overall backstop.
+- A quick person check (Cloudflare Turnstile) before a signed-out visitor's report or feedback is sent, once switched on (see `supabase/README.md`). Signed-in people are not asked.
 
 ### Plant a tree: nicknames, verification and certificates
 

@@ -1,4 +1,5 @@
 import { installOffline } from './offline.js';
+import { publicSubmit } from './human.js';
 import { createClient } from '@supabase/supabase-js';
 const config=window.FINDMYTREE_CONFIG||{};
 window.cloudEnabled=Boolean(config.supabaseUrl && config.publishableKey);
@@ -22,7 +23,8 @@ if(window.cloudEnabled){
     async reviewPlanting(treeId,acknowledge,note){return unwrap(await client.rpc('ft_review_planting',{p_tree_id:treeId,p_acknowledge:acknowledge,p_note:note||''}));},
     async setNickname(treeId,nickname){unwrap(await client.rpc('ft_set_nickname',{p_tree_id:treeId,p_nickname:nickname}));},
     async setPlanterName(treeId,name){unwrap(await client.from('ft_plantings').update({planter_name:name}).eq('tree_id',treeId).select('tree_id').single());},
-    async sendFeedback(message,contact,page){unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
+    // Signed-out feedback goes through the person check when it is switched on.
+    async sendFeedback(message,contact,page){if(config.turnstileSiteKey&&!session)return publicSubmit(config,'feedback',{message,contact,page});unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
     async feedback(){return unwrap(await client.from('ft_feedback').select('id,created,message,contact,page').order('created',{ascending:false}).limit(100));},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
     async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
@@ -53,5 +55,5 @@ if(window.cloudEnabled){
     if(path==='report-status'){const result=unwrap(await client.from('ft_reports').update({status:data.status}).eq('id',data.id).select('id').single());return result;}
     throw Error('Unsupported operation.');
   };
-  installOffline(client);
+  installOffline(client,config);
 }

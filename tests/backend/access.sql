@@ -380,3 +380,55 @@ insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark
 set local request.headers='{}';
 do $$ begin for i in 1..35 loop insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"No address"}'); end loop; end $$;
 rollback;
+
+-- CAPTCHA gate: with require_captcha on, anonymous reports and feedback must
+-- come through the Edge Function (service key); signed-in people are unaffected.
+begin;
+update ft_private.settings set value='on' where key='require_captcha';
+insert into auth.users(id) values ('d1000000-0000-0000-0000-000000000001');
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+set local request.headers='{"cf-connecting-ip":"203.0.113.50"}';
+do $$ begin
+ begin insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"No check"}'); raise exception 'Report accepted without the security check';
+ exception when insufficient_privilege then null; end;
+ begin insert into public.ft_feedback(message) values ('No check'); raise exception 'Feedback accepted without the security check';
+ exception when insufficient_privilege then null; end;
+ begin perform public.ft_sync_record(gen_random_uuid(),'reports','{"authority_id":"","lat":"3","lng":"101","road":"A","landmark":"A","problem":"P","description":"Queued"}',now()); raise exception 'Queued report accepted without the security check';
+ exception when insufficient_privilege then null; end;
+end $$;
+-- An anonymous caller cannot pretend to be the Edge Function with its headers or claims.
+set local request.headers='{"x-ft-source":"abc"}';
+set local request.jwt.claims='{"role":"service_role"}';
+do $$ begin
+ begin insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Guess"}'); raise exception 'Spoofed claim accepted';
+ exception when insufficient_privilege then null; end;
+end $$;
+-- Only the Edge Function may call its submit function.
+do $$ begin
+ begin perform public.ft_public_submit('feedback',null,'{"message":"Sneaky"}',now()); raise exception 'Anonymous caller used the Edge Function path';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Through the Edge Function: accepted, and counted per original sender.
+set local role service_role;
+set local request.jwt.claims='{"role":"service_role"}';
+set local request.headers='{"x-ft-source":"sender-one"}';
+select public.ft_public_submit('report',gen_random_uuid(),'{"authority_id":"","lat":"3","lng":"101","road":"A","landmark":"A","problem":"P","description":"Checked"}',now());
+select public.ft_public_submit('feedback',null,'{"message":"Checked feedback","contact":"","page":"trees"}',now());
+reset role;
+do $$ begin
+ if (select count(*) from public.ft_reports where data->>'description'='Checked' and status='New')<>1 then raise exception 'Edge Function report not saved as New'; end if;
+ if (select count(*) from public.ft_feedback where message='Checked feedback' and created_by is null)<>1 then raise exception 'Edge Function feedback not saved'; end if;
+end $$;
+do $$ begin
+ if (select count(*) from ft_private.submission_log where source='ip:sender-one')<>2 then raise exception 'Edge Function sender not counted per source'; end if;
+end $$;
+-- Signed in: no check needed.
+set local role authenticated;
+set local request.jwt.claim.sub='d1000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+set local request.headers='{}';
+insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Signed in"}');
+rollback;
