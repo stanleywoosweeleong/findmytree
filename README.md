@@ -85,6 +85,7 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:
 
 - **Road, town, district and state** come from an OpenStreetMap street-level lookup of the pin. Without a connection, they are copied from the nearest registered tree (district/town within 1 km, road within 100 m). Values the officer types are never overwritten.
+- **Take over** is offered only to councils in the same state as the tree (the database enforces this too, for administrators as well).
 - **Council** is chosen automatically only when the pin is within 2 km of trees that one of the officer's councils already manages. Anywhere else the tree is saved as a community record unless the officer picks a council (needed for a council's very first tree).
 - If the phone reports accuracy worse than ±30 m (typical of laptops and weak GPS), a warning asks the officer to tap the map at the tree.
 - Photos are resized to 1000 px (JPEG quality 0.7), usually 100–150 KB.

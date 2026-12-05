@@ -270,3 +270,21 @@ do $$ begin
  begin perform ft_private.purge(); raise exception 'App users can run purge'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;
+-- Take-over is limited to councils in the tree's state, even for administrators.
+begin;
+insert into auth.users(id) values ('d1000000-0000-0000-0000-000000000001');
+insert into public.ft_admins values ('d1000000-0000-0000-0000-000000000001');
+insert into public.ft_authorities(id,name,state) values ('d2000000-0000-0000-0000-000000000001','Shah Alam test','Selangor');
+insert into public.ft_memberships(user_id,authority_id) values ('d1000000-0000-0000-0000-000000000001','d2000000-0000-0000-0000-000000000001');
+insert into public.ft_trees(id,created_by,lat,lng,condition,data) values
+ ('d3000000-0000-0000-0000-000000000001','d1000000-0000-0000-0000-000000000001',3.2,102.4,'Healthy','{"road":"A","landmark":"A","district":"Bera","town":"A","state":"Pahang"}'),
+ ('d3000000-0000-0000-0000-000000000002','d1000000-0000-0000-0000-000000000001',3.07,101.5,'Healthy','{"road":"A","landmark":"A","district":"Petaling","town":"A","state":"Selangor"}');
+set local role authenticated;
+set local request.jwt.claim.sub='d1000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+do $$ begin
+ begin perform public.ft_claim_tree('d3000000-0000-0000-0000-000000000001','d2000000-0000-0000-0000-000000000001'); raise exception 'Out-of-state take-over allowed';
+ exception when raise_exception then if sqlerrm not like 'This tree is in Pahang%' then raise; end if; end;
+end $$;
+select public.ft_claim_tree('d3000000-0000-0000-0000-000000000002','d2000000-0000-0000-0000-000000000001');
+rollback;

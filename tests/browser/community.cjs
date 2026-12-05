@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const authority='90000000-0000-0000-0000-000000000002';
 const communityTree={id:'c0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.0801,lng:101.5201,condition:'Monitor',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Community road',landmark:'Gate',town:'Town',district:'Petaling',state:'Selangor'}};
+const otherStateTree={id:'c0000000-0000-0000-0000-000000000003',authority_id:null,lat:3.2479,lng:102.4189,condition:'Healthy',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Pahang road',landmark:'Gate',town:'Triang',district:'Bera',state:'Pahang'}};
 const councilTree={id:'c0000000-0000-0000-0000-000000000002',authority_id:authority,lat:3.1000,lng:101.6000,condition:'Healthy',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Council road',landmark:'Gate',town:'Town',district:'Petaling',state:'Selangor'}};
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:user.slice(0,4)+'@example.test',app_metadata:{provider:'google'}}};}
 async function open(browser,{user,member=false,admin=false,geo}={}){
@@ -16,7 +17,7 @@ async function open(browser,{user,member=false,admin=false,geo}={}){
   else if(p.endsWith('/ft_authorities'))data=[{id:authority,name:'Test council',state:'Selangor'}];
   else if(p.endsWith('/ft_memberships'))data=member?[{authority_id:authority}]:[];
   else if(p.endsWith('/ft_admins'))data=admin?[{user_id:user}]:[];
-  else if(p.endsWith('/ft_trees')){data=[communityTree,councilTree];if(url.searchParams.has('id'))data=data.find(t=>'eq.'+t.id===url.searchParams.get('id'));}
+  else if(p.endsWith('/ft_trees')){data=[communityTree,councilTree,otherStateTree];if(url.searchParams.has('id'))data=data.find(t=>'eq.'+t.id===url.searchParams.get('id'));}
   else if(p.endsWith('/rpc/ft_tree_reports'))data=[{id:'r1',created:'2026-12-03T00:00:00Z',status:'New',problem:'Leaning tree',council:null}];
   else if(p.endsWith('/ft_feedback')){calls.push(['ft_feedback',req.postDataJSON()]);data=null;}
   else if(p.includes('/rpc/')){calls.push([p.split('/').pop(),req.postDataJSON()]);data=req.postDataJSON().p_id||null;}
@@ -69,6 +70,9 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   // Council staff take over a community tree.
   const s=await open(browser,{user:'c1000000-0000-0000-0000-000000000002',member:true});
   assert.equal(await s.page.locator('.nav[data-view="reports"]').isVisible(),true,'council staff see the report inbox');
+  await openTree(s.page,'Pahang road');
+  assert.equal(await s.page.locator('#claimForm').count(),0,'a Selangor council cannot take over a Pahang tree');
+  await s.page.getByRole('button',{name:'Close dialog'}).click();
   await openTree(s.page,'Community road');
   await s.page.getByRole('button',{name:'Take over for Test council'}).click();
   for(let i=0;i<50&&!s.calls.some(x=>x[0]==='ft_claim_tree');i++)await s.page.waitForTimeout(100);
