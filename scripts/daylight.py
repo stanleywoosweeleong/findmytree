@@ -75,6 +75,7 @@ label,.detail-grid small,.record p,.history small,.growth-item small,.badge{font
 .stats strong{font-weight:700}
 h1{font-weight:800}
 .account-box .staff{font-size:14px}
+.account-box.signed-in .staff{font-size:13px}
 .header-actions{grid-auto-columns:minmax(0,1fr)}
 .header-actions button{text-align:center;padding-inline:6px}
 .stats article>span{letter-spacing:.4px}
