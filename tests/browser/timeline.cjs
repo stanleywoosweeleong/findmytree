@@ -41,6 +41,13 @@ async function open(browser,user){
   const pub=await open(browser,null);
   assert.equal(await pub.page.getByText('Last checked',{exact:false}).count(),0);
   assert.equal(await pub.page.locator('#growthTimeline .growth-item strong').first().textContent(),'Healthy','a new browser starts newest first');
-  console.log('PASS: growth timeline grouped by tree age, photo strip, order toggle, reminder for mappers.');
+  // Scroll rails: the map's edges scroll the page on phones; a tap jumps to the list.
+  const q=pub.page;await q.getByRole('button',{name:'Close dialog'}).click();
+  assert.equal(await q.locator('.scroll-rail:visible').count(),2,'two rails on phones');
+  assert.equal(await q.locator('.scroll-rail.left').evaluate(e=>getComputedStyle(e).touchAction),'pan-y');
+  const map=await q.locator('#map').boundingBox(),rail=await q.locator('.scroll-rail.right').boundingBox();
+  assert(rail.y>map.y+80&&rail.y+rail.height<map.y+map.height-15&&rail.x+rail.width===map.x+map.width,'rails clear of zoom buttons and map credits');
+  await q.locator('.scroll-rail.left').click();await q.waitForFunction(()=>Math.abs(document.querySelector('#list').getBoundingClientRect().top-64)<30||Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight-2);assert(await q.evaluate(()=>scrollY)>200,'page scrolled down to the list');
+  console.log('PASS: growth timeline grouped by tree age, photo strip, order toggle, reminder for mappers, map scroll rails.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
