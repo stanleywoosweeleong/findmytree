@@ -49,6 +49,12 @@ async function open(browser,user){
   assert(left.y>=map.y+80&&Math.abs(left.y+left.height-(map.y+map.height))<1,'left rail: below the zoom buttons to the bottom');
   assert(Math.abs(right.y-map.y)<1&&right.y+right.height<=map.y+map.height-20&&Math.abs(right.x+right.width-(map.x+map.width))<1,'right rail: from the top, above the map credits');
   await q.locator('.scroll-rail.left').click();await q.waitForFunction(()=>Math.abs(document.querySelector('#list').getBoundingClientRect().top-64)<30||Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight-2);assert(await q.evaluate(()=>scrollY)>200,'page scrolled down to the list');
-  console.log('PASS: growth timeline grouped by tree age, photo strip, order toggle, reminder for mappers, map scroll rails.');
+  // Phone labels: short, on one line, nothing cut off, no sideways scrolling.
+  for(const width of [390,307]){await q.setViewportSize({width,height:760});await q.evaluate(()=>scrollTo(0,0));
+   const bad=await q.evaluate(()=>[...document.querySelectorAll('.header-actions button .brief,.stats article>span .brief,.sync-bar strong .brief,#queueButton .brief,.sidebar .nav:not([hidden]) .short,#login,#resultCount')].filter(e=>e.offsetParent).filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e),inner=r.height-['paddingTop','paddingBottom','borderTopWidth','borderBottomWidth'].reduce((n,k)=>n+parseFloat(cs[k]),0);return inner>parseFloat(cs.fontSize)*1.7||e.scrollWidth>e.clientWidth+1||r.right>innerWidth;}).map(e=>e.textContent));
+   assert.deepEqual(bad,[],`labels wrap or are clipped at ${width}px`);
+   assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`no sideways scrolling at ${width}px`);}
+  assert.equal(await q.locator('#resultCount').textContent(),'1 tree');
+  console.log('PASS: growth timeline grouped by tree age, photo strip, order toggle, reminder for mappers, map scroll rails, short phone labels.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
