@@ -19,6 +19,8 @@ if(window.cloudEnabled){
     status(){return {signedIn:Boolean(session),isAdmin,isStaff:memberships.length>0,email:session?.user.email,fullName:session?.user.user_metadata?.full_name||'',userId:session?.user.id};},
     async claimTree(id,authorityId){unwrap(await client.rpc('ft_claim_tree',{p_tree_id:id,p_authority_id:authorityId}));},
     async setHidden(id,hidden){unwrap(await client.rpc('ft_set_tree_hidden',{p_tree_id:id,p_hidden:hidden}));},
+    async sendFeedback(message,contact,page){unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
+    async feedback(){return unwrap(await client.from('ft_feedback').select('id,created,message,contact,page').order('created',{ascending:false}).limit(100));},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
     async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
     async requestAccess(requested_authority,full_name){unwrap(await client.from('ft_access_requests').insert({requested_authority,full_name}));},

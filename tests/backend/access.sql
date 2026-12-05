@@ -197,3 +197,39 @@ do $$ begin
  if exists(select 1 from public.ft_tree_reports('a3000000-0000-0000-0000-000000000003')) then raise exception 'Reports of hidden tree visible'; end if;
 end $$;
 rollback;
+-- Pilot safeguards: hourly limits (retries never blocked) and private feedback.
+begin;
+insert into auth.users(id) values ('b1000000-0000-0000-0000-000000000001'),('b1000000-0000-0000-0000-000000000002');
+insert into public.ft_admins values ('b1000000-0000-0000-0000-000000000002');
+set local role authenticated;
+set local request.jwt.claim.sub='b1000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+do $$ begin
+ for i in 1..100 loop
+  insert into public.ft_trees(lat,lng,condition,data) values (3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}');
+ end loop;
+ begin
+  insert into public.ft_trees(lat,lng,condition,data) values (3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}');
+  raise exception 'Hourly tree limit not enforced';
+ exception when raise_exception then if sqlerrm not like 'Too many submissions%' then raise; end if; end;
+end $$;
+-- Re-sending a record that already exists (offline retry) is still accepted.
+select public.ft_sync_record((select id from public.ft_trees limit 1),'trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"A","town":"A"}',now());
+-- Feedback: anyone can send; only administrators read.
+insert into public.ft_feedback(message,page) values ('Signed-in feedback','trees');
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+insert into public.ft_feedback(message,contact) values ('Anonymous feedback','012-345 6789');
+do $$ begin
+ begin perform * from public.ft_feedback; raise exception 'Public can read feedback'; exception when insufficient_privilege then null; end;
+end $$;
+set local role authenticated;
+set local request.jwt.claim.sub='b1000000-0000-0000-0000-000000000001';
+do $$ begin if exists(select 1 from public.ft_feedback) then raise exception 'Non-admin can read feedback'; end if; end $$;
+set local request.jwt.claim.sub='b1000000-0000-0000-0000-000000000002';
+do $$ begin
+ if (select count(*) from public.ft_feedback)<>2 then raise exception 'Administrator cannot read feedback'; end if;
+ if (select created_by from public.ft_feedback where message='Signed-in feedback')<>'b1000000-0000-0000-0000-000000000001' then raise exception 'Feedback sender not recorded'; end if;
+end $$;
+rollback;

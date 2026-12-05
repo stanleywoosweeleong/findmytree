@@ -18,6 +18,7 @@ async function open(browser,{user,member=false,admin=false,geo}={}){
   else if(p.endsWith('/ft_admins'))data=admin?[{user_id:user}]:[];
   else if(p.endsWith('/ft_trees')){data=[communityTree,councilTree];if(url.searchParams.has('id'))data=data.find(t=>'eq.'+t.id===url.searchParams.get('id'));}
   else if(p.endsWith('/rpc/ft_tree_reports'))data=[{id:'r1',created:'2026-12-03T00:00:00Z',status:'New',problem:'Leaning tree',council:null}];
+  else if(p.endsWith('/ft_feedback')){calls.push(['ft_feedback',req.postDataJSON()]);data=null;}
   else if(p.includes('/rpc/')){calls.push([p.split('/').pop(),req.postDataJSON()]);data=req.postDataJSON().p_id||null;}
   return route.fulfill({status:200,json:data,headers:{'access-control-allow-origin':'*'}});
  });
@@ -32,6 +33,7 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   // Contributor: any Google account maps a community tree and adds observations.
   const c=await open(browser,{user:'c1000000-0000-0000-0000-000000000001',geo:{latitude:3.0738,longitude:101.5183,accuracy:8}});
   assert.equal(await c.page.locator('#accountStatus').textContent(),'Tree mapper');
+  assert.equal(await c.page.locator('.nav[data-view="reports"]').isVisible(),false,'report inbox hidden from non-staff');
   assert.equal(await c.page.locator('.record').filter({hasText:'Community road'}).locator('.owner').textContent(),'Community recorded');
   await c.page.getByRole('button',{name:'Register a tree',exact:false}).click();
   assert.equal(await c.page.locator('[name="authority_id"]').count(),0,'contributors are not asked for a council');
@@ -55,10 +57,18 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   await c.page.getByRole('button',{name:'Close dialog'}).click();
   await c.page.locator('#login').click();
   await c.page.getByText('Work for a council? Request council access').waitFor();
+  await c.page.locator('#accountFeedback').click();
+  await c.page.locator('[name="message"]').fill('The map was easy to use');
+  await c.page.locator('#feedbackForm button').click();
+  await c.page.locator('#toast').filter({hasText:'feedback was sent'}).waitFor();
+  assert.deepEqual(c.calls.find(x=>x[0]==='ft_feedback')[1],{message:'The map was easy to use',contact:'',page:'trees'});
+  await c.page.locator('#aboutLink').click();
+  await c.page.locator('#modalBody').getByText('What stays private').waitFor();
   assert.deepEqual(c.errors,[]);await c.context.close();
 
   // Council staff take over a community tree.
   const s=await open(browser,{user:'c1000000-0000-0000-0000-000000000002',member:true});
+  assert.equal(await s.page.locator('.nav[data-view="reports"]').isVisible(),true,'council staff see the report inbox');
   await openTree(s.page,'Community road');
   await s.page.getByRole('button',{name:'Take over for Test council'}).click();
   for(let i=0;i<50&&!s.calls.some(x=>x[0]==='ft_claim_tree');i++)await s.page.waitForTimeout(100);
