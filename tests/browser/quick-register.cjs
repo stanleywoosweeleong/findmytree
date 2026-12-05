@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await page.getByRole('button',{name:'Close dialog'}).click();
 
  // 2. From a public report: location, address and council-free district are copied; condition defaults to Needs attention.
- await page.locator('.nav[data-view="reports"]').click();
+ await page.locator('.nav[data-action="manage"]').click();await page.locator('[data-goto="reports"]').click();
  await page.locator('.record').filter({hasText:'Leaning tree'}).click();
  await page.getByRole('button',{name:'Register this tree'}).click();
  assert.equal(await page.locator('#entryForm [name="road"]').inputValue(),'Jalan Report');

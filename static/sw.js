@@ -11,7 +11,7 @@
 const CACHE_PREFIX='findmytree-shell-'; // only caches with this prefix are ever deleted
 const CACHE='findmytree-shell';         // fixed: never changes between deploys
 const INDEX='./index.html';
-const SHELL=[INDEX,'./style.css','./app.js','./config.js','./backend.js','./storage.js','./districts.js','./location.js','./pwa.js','./manifest.webmanifest',
+const SHELL=[INDEX,'./style.css','./i18n.js','./app.js','./config.js','./backend.js','./storage.js','./districts.js','./location.js','./pwa.js','./manifest.webmanifest',
  './icons/icon.svg','./icons/favicon-32.png','./icons/apple-touch-icon.png','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png',
  './vendor/leaflet.js','./vendor/leaflet.css','./vendor/images/marker-icon.png','./vendor/images/marker-icon-2x.png','./vendor/images/marker-shadow.png','./vendor/images/layers.png','./vendor/images/layers-2x.png'];
 

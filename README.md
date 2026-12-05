@@ -91,9 +91,16 @@ Anyone signed in with Google who planted a tree can claim it when registering it
 - Every tree's page has a **Growth timeline**: planting, registration and each observation, grouped by the tree's age (*Year 1* is the first twelve months after planting; without a planting date, by calendar year). It shows the age at each check, a strip of photos to compare growth over the years, and, for people who can add observations, a reminder when the tree has not been checked for over a year. *Newest first / Oldest first* switches the order (remembered on that device).
 - No QR tags (they cost money and damage growing trunks) and no CO₂ estimates (no agreed per-species method yet).
 
-### Reading outdoors on phones
+### Help, Settings and languages
 
-On phones the app uses larger text (at least 12 px, body text 14–15 px, form fields 16 px so iOS does not zoom), heavier weights and darker greys (at least 7:1 contrast on white) so it stays readable in bright sunlight. The phone overrides are generated: after changing `static/style.css`, run `python3 scripts/daylight.py` to refresh the block at the end of the file.
+- The menu (the bottom tab bar on phones) has **Help** and **Settings** for everyone. Council staff and administrators also get **Manage** on phones, which holds the Report inbox, Plantings to verify and Staff approvals; on computers these stay in the side menu.
+- **Help** is a short how-to guide (finding trees, reporting, registering, planting and the certificate, the growth timeline, working offline, staff tasks, settings) with **About & privacy** and **Send feedback** folded in.
+- **Settings** chooses the language, light/dark mode (or match the phone) and the text size (standard, large, extra large). Choices are saved on the device. Double-tap zoom is turned off; pinch zoom still works.
+- **Languages:** English, Bahasa Melayu, 中文 and தமிழ் (`static/i18n.js`). The first visit follows the phone's language. Translated so far: the menu, dashboard, sync bar, account, Help, Settings, About & privacy and feedback. Forms, tree pages and staff tools are still English. The translations were drafted by machine and should be checked by native speakers.
+
+### Reading outdoors, dark mode and text size
+
+On phones the app uses larger text (at least 12 px, body text 14–15 px, form fields 16 px so iOS does not zoom), heavier weights and darker greys (at least 7:1 contrast on white) so it stays readable in bright sunlight. Dark mode and the larger text sizes are generated from the same rules. After changing `static/style.css`, run `python3 scripts/css_variants.py` to refresh the generated blocks at the end of the file.
 
 **Scroll rails on the map (phones).** A one-finger swipe on a map pans it, which makes the page hard to scroll past the map. Two invisible 42 px strips along the map's edges (the left one from below the zoom buttons to the bottom; the right one from the top to just above the map credits) take vertical swipes and scroll the page instead; a tap on either jumps to the tree list. The same idea is used in the Wind Accumulation app.
 

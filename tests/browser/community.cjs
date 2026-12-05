@@ -64,13 +64,19 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   await c.page.locator('#feedbackForm button').click();
   await c.page.locator('#toast').filter({hasText:'feedback was sent'}).waitFor();
   assert.deepEqual(c.calls.find(x=>x[0]==='ft_feedback')[1],{message:'The map was easy to use',contact:'',page:'trees'});
-  await c.page.locator('#aboutLink').click();
+  // About & privacy and feedback live in Help.
+  await c.page.locator('.nav[data-action="help"]').click();
+  await c.page.locator('#modalBody summary').filter({hasText:'About & privacy'}).click();
   await c.page.locator('#modalBody').getByText('What stays private').waitFor();
+  assert.equal(await c.page.locator('#helpFeedback').isVisible(),true);
+  await c.page.locator('#close').click();
+  assert.equal(await c.page.locator('.nav[data-action="manage"]').isVisible(),false,'no Manage tab for contributors');
   assert.deepEqual(c.errors,[]);await c.context.close();
 
   // Council staff take over a community tree.
   const s=await open(browser,{user:'c1000000-0000-0000-0000-000000000002',member:true});
-  assert.equal(await s.page.locator('.nav[data-view="reports"]').isVisible(),true,'council staff see the report inbox');
+  assert.equal(await s.page.locator('.nav[data-action="manage"]').isVisible(),true,'council staff get the Manage tab on phones');
+  await s.page.locator('.nav[data-action="manage"]').click();assert.equal(await s.page.locator('[data-goto="reports"]').isVisible(),true,'Manage lists the report inbox');await s.page.locator('#close').click();
   await openTree(s.page,'Pahang road');
   assert.equal(await s.page.locator('#claimForm').count(),0,'a Selangor council cannot take over a Pahang tree');
   await s.page.getByRole('button',{name:'Close dialog'}).click();

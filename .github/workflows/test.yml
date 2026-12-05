@@ -24,4 +24,4 @@ jobs:
           node tests/browser/location.cjs
           node tests/browser/update.cjs
           node tests/browser/quick-register.cjs
-          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs
+          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs && node tests/browser/settings.cjs
