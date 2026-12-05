@@ -19,6 +19,9 @@ if(window.cloudEnabled){
     status(){return {signedIn:Boolean(session),isAdmin,isStaff:memberships.length>0,email:session?.user.email,fullName:session?.user.user_metadata?.full_name||'',userId:session?.user.id};},
     async claimTree(id,authorityId){unwrap(await client.rpc('ft_claim_tree',{p_tree_id:id,p_authority_id:authorityId}));},
     async setHidden(id,hidden){unwrap(await client.rpc('ft_set_tree_hidden',{p_tree_id:id,p_hidden:hidden}));},
+    async reviewPlanting(treeId,acknowledge,note){return unwrap(await client.rpc('ft_review_planting',{p_tree_id:treeId,p_acknowledge:acknowledge,p_note:note||''}));},
+    async setNickname(treeId,nickname){unwrap(await client.rpc('ft_set_nickname',{p_tree_id:treeId,p_nickname:nickname}));},
+    async setPlanterName(treeId,name){unwrap(await client.from('ft_plantings').update({planter_name:name}).eq('tree_id',treeId).select('tree_id').single());},
     async sendFeedback(message,contact,page){unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
     async feedback(){return unwrap(await client.from('ft_feedback').select('id,created,message,contact,page').order('created',{ascending:false}).limit(100));},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
@@ -35,7 +38,8 @@ if(window.cloudEnabled){
       if(path==='staff')return {authenticated:await identity()};
       if(path==='trees')return (await all('ft_trees')).map(flatten);
       if(path==='reports')return (await all('ft_reports')).map(flatten);
-      if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());await identity();const [inspections,treeReports]=await Promise.all([client.from('ft_inspections').select(inspectionColumns).eq('tree_id',id).order('created',{ascending:false}).then(unwrap),client.rpc('ft_tree_reports',{p_tree_id:id}).then(unwrap)]);return {...flatten(tree),inspections,treeReports};}
+      if(path==='plantings'){if(!session)return [];return unwrap(await client.from('ft_plantings').select('tree_id,planter,planter_name,planted_on,status,review_note,acknowledged_by,reviewed_at,certificate_no,created').order('created',{ascending:false}).limit(1000));}
+      if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());await identity();const [inspections,treeReports,planting]=await Promise.all([client.from('ft_inspections').select(inspectionColumns).eq('tree_id',id).order('created',{ascending:false}).then(unwrap),client.rpc('ft_tree_reports',{p_tree_id:id}).then(unwrap),client.rpc('ft_tree_planting',{p_tree_id:id}).then(unwrap)]);return {...flatten(tree),inspections,treeReports,planting:planting?.[0]||null};}
     }
     if(path==='trees'){
       const {lat,lng,condition,authority_id,...details}=data;

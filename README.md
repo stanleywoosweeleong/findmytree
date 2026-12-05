@@ -80,6 +80,16 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it under **Staff approvals → Tester feedback**.
 - Hourly limits stop flooding: 100 trees and 150 observations per account, 300 reports and 100 feedback messages across everyone.
 
+### Plant a tree: nicknames, verification and certificates
+
+Anyone signed in with Google who planted a tree can claim it when registering it:
+
+- Tick **I planted this tree**, give it a **nickname** (public, up to 40 characters), and confirm the name for the certificate and the planting date.
+- A claim needs a **photo** and **phone GPS within ±30 m** (the database enforces both). One planter per tree; only the person who registered the tree can claim it.
+- The **council** that looks after the tree, or a FindMyTree **administrator** for community trees, verifies it under **Plantings to verify**: *Acknowledge planting* issues a certificate number; *Can't verify* needs a reason that the planter sees.
+- **My trees** lists the trees you planted and their status. Acknowledged plantings have a **digital certificate** (save as PDF / print) that only the planter and administrators can open. The public sees the nickname and "Planted by a community member", never the planter's name.
+- No QR tags (they cost money and damage growing trunks) and no CO₂ estimates (no agreed per-species method yet).
+
 ### Quick tree registration for officers
 
 Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:

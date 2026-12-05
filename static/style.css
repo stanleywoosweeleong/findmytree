@@ -8,3 +8,35 @@
 .accuracy-warn[hidden]{display:none}
 .checked{color:#5b6b63;font-size:.78rem}
 .record .tree-id{font-family:ui-monospace,monospace;font-size:.75rem;color:#7a877f;letter-spacing:.03em}
+/* Plantings and certificates */
+.check{display:flex;align-items:center;gap:.55rem;font-weight:500;cursor:pointer}
+.check input{width:1.15rem;height:1.15rem;margin:0;accent-color:#205940}
+.planted-check{padding:.7rem .85rem;border:1px solid #cfe0d6;border-radius:12px;background:#f3f8f4}
+.planting-fields{border-left:3px solid #8bbf9f;padding:.2rem 0 .2rem .85rem;display:grid;gap:.6rem}
+.planting-fields[hidden]{display:none}
+.badge.planted{background:#e3f2e8;color:#1d5a3a}
+.planted-note{color:#2f6b4a;font-size:.9rem;margin:.3rem 0}
+.my-planting,.review-planting{border:1px solid #cfe0d6;background:#f6faf7;border-radius:14px;padding:.9rem 1rem;margin:.8rem 0;display:grid;gap:.45rem}
+.review-planting{border-color:#ecd9a8;background:#fffaf0}
+.my-planting h3,.review-planting h3{margin:0;font-size:1rem}
+.my-planting p,.review-planting p{margin:0}
+.certificate{position:relative;text-align:center;padding:2.2rem 1.4rem 1.8rem;border:3px double #205940;border-radius:6px;background:linear-gradient(180deg,#fbfdf9,#f1f7f2);color:#183a2b;font-family:Georgia,'Times New Roman',serif}
+.certificate p{margin:.3rem 0}
+.cert-leaf{font-size:2.2rem}
+.cert-eyebrow{font:700 .72rem/1 system-ui,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:#4e7a63}
+.certificate h2{font-size:1.75rem;margin:.4rem 0 .9rem;color:#174d3c}
+.cert-name{font-size:1.6rem;font-style:italic;border-bottom:1px solid #9fbfac;display:inline-block;padding:0 1rem .2rem}
+.cert-tree{font-size:1.3rem;font-weight:700;color:#205940}
+.cert-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem;margin:1.2rem 0 .8rem;font:500 .8rem/1.3 system-ui,sans-serif;text-align:left}
+.cert-facts dt{color:#6b7f73;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em}
+.cert-facts dd{margin:0;color:#183a2b}
+.cert-thanks{font-style:italic;color:#3f6a54}
+@media print{
+ body.printing-certificate *{visibility:hidden!important}
+ body.printing-certificate #certificate,body.printing-certificate #certificate *{visibility:visible!important}
+ body.printing-certificate #certificate{position:fixed;inset:0;margin:auto;width:17cm;height:fit-content;border-width:4px}
+ body.printing-certificate .no-print{display:none}
+}
+.check input{padding:0;flex:none}
+@media(max-width:700px){nav{flex-wrap:wrap;gap:4px}.cert-facts{grid-template-columns:1fr}}
+.review-planting input{border:1px solid #d9e1d3;border-radius:6px;padding:10px;width:100%;font-weight:400}

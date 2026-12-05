@@ -288,3 +288,73 @@ do $$ begin
 end $$;
 select public.ft_claim_tree('d3000000-0000-0000-0000-000000000002','d2000000-0000-0000-0000-000000000001');
 rollback;
+-- Plantings: claim with photo + accurate GPS, private certificate, verification.
+begin;
+insert into auth.users(id) values ('e1000000-0000-0000-0000-000000000001'),('e1000000-0000-0000-0000-000000000002'),('e1000000-0000-0000-0000-000000000003'),('e1000000-0000-0000-0000-000000000004');
+insert into public.ft_admins values ('e1000000-0000-0000-0000-000000000003');
+insert into public.ft_authorities(id,name,state) values ('e2000000-0000-0000-0000-000000000001','Planting council','Selangor');
+insert into public.ft_memberships(user_id,authority_id) values ('e1000000-0000-0000-0000-000000000002','e2000000-0000-0000-0000-000000000001');
+set local role authenticated;
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000001';
+-- Planter registers a council tree and a community tree, claiming both (offline path).
+select public.ft_sync_record('e3000000-0000-0000-0000-000000000001','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"Petaling","town":"A","state":"Selangor","photo":"data:image/jpeg;base64,AAAA","accuracy":"8","nickname":"Pokok Harapan","planted_by_me":"yes","planter_name":"Aisyah Rahman","planted_on":"2026-12-01"}',now());
+do $$ begin
+ if (select data ? 'planter_name' or data ? 'planted_by_me' from public.ft_trees where id='e3000000-0000-0000-0000-000000000001') then raise exception 'Planter details leaked into the public tree record'; end if;
+ if (select status from public.ft_plantings where tree_id='e3000000-0000-0000-0000-000000000001')<>'Pending' then raise exception 'Claim not saved'; end if;
+ -- Retrying the upload never duplicates.
+ perform public.ft_sync_record('e3000000-0000-0000-0000-000000000001','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"Petaling","town":"A","photo":"data:image/jpeg;base64,AAAA","accuracy":"8","planted_by_me":"yes","planter_name":"Aisyah Rahman"}',now());
+ -- A planter cannot acknowledge their own claim.
+ begin perform public.ft_review_planting('e3000000-0000-0000-0000-000000000001',true); raise exception 'Self-acknowledged';
+ exception when raise_exception then if sqlerrm not like 'Only the tree%' then raise; end if; end;
+ -- No claim without accurate GPS.
+ begin
+  perform public.ft_sync_record('e3000000-0000-0000-0000-000000000002','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"A","town":"A","photo":"data:image/jpeg;base64,AAAA","accuracy":"149","planted_by_me":"yes","planter_name":"Aisyah Rahman"}',now());
+  raise exception 'Claim accepted with poor GPS';
+ exception when insufficient_privilege then null; end;
+ -- Nobody can claim a tree someone else registered.
+ begin insert into public.ft_plantings(tree_id,planter_name,planted_on) values ('e3000000-0000-0000-0000-000000000001','X Y',current_date); raise exception 'Double claim';
+ exception when unique_violation then null; end;
+ perform public.ft_set_nickname('e3000000-0000-0000-0000-000000000001','Pokok Harapan Aisyah');
+end $$;
+-- Another contributor: cannot see the claim or rename the tree.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000004';
+do $$ begin
+ if exists(select 1 from public.ft_plantings) then raise exception 'Strangers can see plantings'; end if;
+ begin perform public.ft_set_nickname('e3000000-0000-0000-0000-000000000001','Mine now'); raise exception 'Stranger renamed tree';
+ exception when raise_exception then if sqlerrm not like 'Only the person%' then raise; end if; end;
+ if (select status from public.ft_tree_planting('e3000000-0000-0000-0000-000000000001'))<>'Pending' then raise exception 'Public planting status missing'; end if;
+end $$;
+-- Council staff cannot verify a community tree; an administrator can.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000002';
+do $$ begin
+ if exists(select 1 from public.ft_plantings) then raise exception 'Council sees community planting'; end if;
+ begin perform public.ft_review_planting('e3000000-0000-0000-0000-000000000001',true); raise exception 'Council verified community tree';
+ exception when raise_exception then if sqlerrm not like 'Planting claim not found%' and sqlerrm not like 'Only the tree%' then raise; end if; end;
+end $$;
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000003';
+do $$ declare cert text; begin
+ begin perform public.ft_review_planting('e3000000-0000-0000-0000-000000000001',false,''); raise exception 'Declined without a reason';
+ exception when raise_exception then if sqlerrm not like 'Tell the planter%' then raise; end if; end;
+ cert:=public.ft_review_planting('e3000000-0000-0000-0000-000000000001',true);
+ if cert !~ '^FMT-[0-9]{4}-[0-9]{5}$' then raise exception 'Bad certificate number %',cert; end if;
+ if (select acknowledged_by from public.ft_plantings where tree_id='e3000000-0000-0000-0000-000000000001')<>'FindMyTree administrators' then raise exception 'Acknowledger not recorded'; end if;
+end $$;
+-- The planter sees the certificate and can correct their name; the public sees no name.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000001';
+update public.ft_plantings set planter_name='Nur Aisyah Rahman';
+do $$ begin
+ if (select planter_name from public.ft_plantings where certificate_no is not null)<>'Nur Aisyah Rahman' then raise exception 'Planter cannot see certificate'; end if;
+ if (select data->>'nickname' from public.ft_trees where id='e3000000-0000-0000-0000-000000000001')<>'Pokok Harapan Aisyah' then raise exception 'Nickname not saved'; end if;
+end $$;
+do $$ begin
+ begin update public.ft_plantings set status='Acknowledged'; raise exception 'Planter changed status'; exception when insufficient_privilege then null; end;
+end $$;
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+do $$ begin
+ begin perform * from public.ft_plantings; raise exception 'Public can read plantings'; exception when insufficient_privilege then null; end;
+ if (select status from public.ft_tree_planting('e3000000-0000-0000-0000-000000000001'))<>'Acknowledged' then raise exception 'Public status wrong'; end if;
+end $$;
+rollback;

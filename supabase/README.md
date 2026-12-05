@@ -45,6 +45,10 @@ For another deployment, apply all migration files in order, configure an owner e
 
 `sh tests/backend/run.sh` launches an isolated PostgreSQL 17 container and tests actual policies: cross-authority writes, self-escalation, public report privacy, private inspection notes and staff triage. It uses a minimal Auth UID function, not production credentials. Run live Auth/Data API smoke tests after applying the migration as well.
 
+## Plantings and certificates
+
+`ft_plantings` holds one claim per tree: planter, private name for the certificate, planting date, status (Pending / Acknowledged / Not verified) and certificate number (`FMT-YYYY-NNNNN`). Planters read their own rows; council members read claims for their trees; administrators read all. `ft_review_planting` (council or administrator; not one's own claim unless administrator) acknowledges or declines. `ft_set_nickname` lets the planter or an administrator name the tree. `ft_tree_planting` gives the public only status and date. Claims arrive with the tree through `ft_sync_record`, so they work offline.
+
 ## Data retention
 
 Report status is **New → Acknowledged → Resolved**. A nightly `pg_cron` job (`findmytree-nightly-purge`, 03:17 Malaysia time) runs `ft_private.purge()`:

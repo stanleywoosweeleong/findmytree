@@ -33,6 +33,8 @@ export function installOffline(client){
    const additions=pending.filter(i=>i.kind==='inspections'&&i.data.tree_id===id).map(i=>({...i.data,id:i.id,created:i.recordedAt,recorded_at:i.recordedAt,_pending:true}));
    return {...tree,inspections:[...additions,...(tree.inspections||[])]};
   }
+  // A planting claim waiting to upload shows in My trees on this device.
+  if(path==='plantings'){const result=[...(base||[])];for(const i of pending.filter(i=>i.kind==='trees'&&i.data.planted_by_me==='yes'))if(!result.some(p=>p.tree_id===i.id))result.unshift({tree_id:i.id,planter:owner(),planter_name:i.data.planter_name,planted_on:i.data.planted_on,status:'Waiting to upload',review_note:'',created:i.recordedAt});return result;}
   return base||[];
  }
  window.cloudApi=async(path,data)=>{
@@ -71,7 +73,7 @@ export function installOffline(client){
       // Refresh the cached tree before discarding a queue photo/body.
       if(item.kind==='trees'){
        const list=(await db.get('trees'))||[];
-       if(!list.some(t=>t.id===item.id)){list.unshift({...item.data,id:item.id,created:item.recordedAt,authority:auth.authorities().find(a=>a.id===item.data.authority_id)?.name||''});await db.put('trees',list);}
+       if(!list.some(t=>t.id===item.id)){const {planted_by_me,planter_name,planted_on,...open}=item.data;list.unshift({...open,id:item.id,created:item.recordedAt,authority:auth.authorities().find(a=>a.id===item.data.authority_id)?.name||''});await db.put('trees',list);}
       }
       if(item.kind==='inspections'){
        const key=cacheKey('trees/'+item.data.tree_id),cached=await db.get(key);
