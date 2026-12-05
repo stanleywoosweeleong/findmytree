@@ -66,6 +66,12 @@ Open the [app’s direct URL](https://stanleywoosweeleong.github.io/findmytree/s
 - Private inspection history is available offline only if previously opened on that device. Administrative approvals and report-status changes remain online-only.
 - Keep browser/site data intact until uploads finish. Browser storage can be cleared or evicted; avoid private/incognito mode, use **Export device backup**, and sync before moving devices. The browser may grant persistent storage, but it is not guaranteed. Uploads are not guaranteed while the browser is closed.
 
+### Install as an app and updates
+
+FindMyTree is an installable Progressive Web App with its own icons (`static/icons/`). Open the [direct URL](https://stanleywoosweeleong.github.io/findmytree/static/) and choose **Install app** (Chrome/Edge/Android) or **Share → Add to Home Screen** (iPhone/iPad). It then opens full-screen and starts from the copy saved on the device, with or without a connection.
+
+Deploying changes needs no version bump and no build step for the service worker — just push. GitHub Pages publishes in a minute or two. Each time the app opens or returns to the foreground online, `static/sw.js` re-downloads every app file, compares it byte-for-byte with the saved copy and, if `index.html` or any other app file changed, stores the complete new version and shows **A new version of FindMyTree is ready · Refresh**. Nothing reloads until the user taps Refresh, so forms in progress are not lost; if they dismiss it, the new version loads on the next launch. A failed or partial download never replaces the saved app. When adding a new file the app needs offline, add it to the `SHELL` list in `static/sw.js`.
+
 ### Five-minute council demonstration
 
 1. Sign in online, select your council and wait for the offline-ready message.
@@ -84,9 +90,10 @@ npx playwright install chromium
 python -m http.server 3001
 # In another terminal:
 node tests/browser/offline.cjs
+node tests/browser/update.cjs
 ```
 
-The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.
+The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. `update.cjs` checks the self-updating service worker: update notice after a deploy, Refresh, dismissal, old-cache clean-up and loading offline or during a server error. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.
 
 ## Reporting anywhere and finding your location
 

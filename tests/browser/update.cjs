@@ -1,0 +1,64 @@
+// Verifies the self-updating service worker: no cache version to bump, an
+// update bar when a deployed file changes, and a working offline/503 fallback.
+// Serves a throwaway COPY of static/, so the real files are never edited.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'findmytree-update-'));
+fs.cpSync(path.join(__dirname,'../../static'),ROOT,{recursive:true});
+let fail=false;
+const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const server=http.createServer((req,res)=>{
+ if(fail){res.writeHead(503);return res.end('ERROR PAGE');}
+ const u=decodeURIComponent(req.url.split('?')[0]),f=path.join(ROOT,u.endsWith('/')?u+'index.html':u);
+ fs.stat(f,(e,s)=>{if(e||!s.isFile()){res.writeHead(404);return res.end('not found');}
+  res.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream','cache-control':'max-age=600'});fs.createReadStream(f).pipe(res);});
+}).listen(0);
+(async()=>{
+ const url=`http://localhost:${server.address().port}/`;
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ await context.route(r=>!r.href.startsWith(url),route=>route.abort('internetdisconnected')); // keep the test hermetic
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const bar=()=>page.evaluate(()=>{const t=document.getElementById('updateToast');return !t.hidden&&getComputedStyle(t).display!=='none';});
+ const settle=()=>page.waitForTimeout(1500);
+ try{
+  await page.goto(url);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await settle();
+  assert.equal(await bar(),false,'fresh install shows no update bar');
+  const manifest=await page.evaluate(async()=>(await fetch('./manifest.webmanifest')).json());
+  assert(manifest.icons.some(i=>i.sizes==='192x192')&&manifest.icons.some(i=>i.sizes==='512x512')&&manifest.icons.some(i=>i.purpose==='maskable'),'manifest has installable icons');
+  for(const i of manifest.icons)assert.equal((await page.request.get(url+i.src)).status(),200,i.src);
+  await page.reload();await settle();
+  assert.equal(await bar(),false,'unchanged reload shows no update bar');
+
+  const index=path.join(ROOT,'index.html');
+  fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('</body>','<i id="__new"></i></body>'));
+  await page.reload();
+  await page.waitForSelector('#updateToast:not([hidden])',{timeout:10000});
+  assert.equal(await page.$('#__new'),null,'old page keeps running until the user chooses to refresh');
+  await Promise.all([page.waitForNavigation(),page.click('#updateReload')]);await settle();
+  assert(await page.$('#__new'),'Refresh loads the new index.html');
+  assert.equal(await bar(),false,'no update bar after refreshing');
+
+  fs.appendFileSync(path.join(ROOT,'style.css'),'\n/* changed */');
+  await page.reload();await page.waitForSelector('#updateToast:not([hidden])',{timeout:10000});
+  await page.click('#updateDismiss');assert.equal(await bar(),false,'update bar can be dismissed');
+  await page.reload();await settle();
+  assert(await page.evaluate(async()=>(await (await fetch('./style.css')).text()).includes('/* changed */')),'dismissed update applies on next launch');
+
+  // A new sw.js must remove this app's old hash-versioned cache but never another app's cache.
+  await page.evaluate(async()=>{await caches.open('other-app-v3');await caches.open('findmytree-shell-227ff680da89');});
+  fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// new worker');
+  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));await settle();
+  const names=await page.evaluate(()=>caches.keys());
+  assert(names.includes('other-app-v3'),'caches of other apps on the origin survive');
+  assert(!names.includes('findmytree-shell-227ff680da89'),'old versioned cache is removed');
+
+  fail=true;await page.reload();await settle();
+  assert(await page.$('#__new'),'server returning 503: saved app still loads');
+  fail=false;await context.setOffline(true);await page.reload().catch(()=>{});
+  assert(await page.$('#__new'),'offline: saved app still loads');
+  assert.deepEqual(errors.filter(e=>/service ?worker|sw\.js|pwa/i.test(e)),[],'no service-worker page errors');
+  console.log('Self-updating service worker verified.');
+ }finally{await browser.close();server.close();fs.rmSync(ROOT,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exit(1);});
