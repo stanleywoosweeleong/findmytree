@@ -105,6 +105,8 @@ Officers attending a tree only need three things: the pin, the condition and a p
 
 ### Install as an app and updates
 
+The manifest `id` is the absolute path `/findmytree/static/`. Chrome resolves `id` against the site root, not the app folder, so a relative id such as `"./"` would make FindMyTree share one identity (and icon) with every other app on stanleywoosweeleong.github.io that does the same.
+
 FindMyTree is an installable Progressive Web App with its own icons (`static/icons/`). Open the [direct URL](https://stanleywoosweeleong.github.io/findmytree/static/) and choose **Install app** (Chrome/Edge/Android) or **Share → Add to Home Screen** (iPhone/iPad). It then opens full-screen and starts from the copy saved on the device, with or without a connection.
 
 Deploying changes needs no version bump and no build step for the service worker — just push. GitHub Pages publishes in a minute or two. Each time the app opens or returns to the foreground online, `static/sw.js` re-downloads every app file, compares it byte-for-byte with the saved copy and, if `index.html` or any other app file changed, stores the complete new version and shows **A new version of FindMyTree is ready · Refresh**. Nothing reloads until the user taps Refresh, so forms in progress are not lost; if they dismiss it, the new version loads on the next launch. A failed or partial download never replaces the saved app. When adding a new file the app needs offline, add it to the `SHELL` list in `static/sw.js`.
