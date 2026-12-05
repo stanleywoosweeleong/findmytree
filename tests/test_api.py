@@ -49,9 +49,9 @@ class APITest(unittest.TestCase):
         report = {'lat':3.2,'lng':101.7,'road':'Road A','landmark':'Bus stop','problem':'Leaning tree','description':'Tree leaning across path'}
         status, result = self.request('reports',report)
         self.assertEqual(status,201)
-        self.assertEqual(self.request('report-status',{'id':result['id'],'status':'Investigating'},True)[0],201)
+        self.assertEqual(self.request('report-status',{'id':result['id'],'status':'Acknowledged'},True)[0],201)
         _, reports = self.request('reports',staff=True)
-        self.assertEqual(next(r for r in reports if r['id']==result['id'])['status'],'Investigating')
+        self.assertEqual(next(r for r in reports if r['id']==result['id'])['status'],'Acknowledged')
 
     def test_invalid_coordinates_and_foreign_keys(self):
         for lat in [91,'NaN',None]:

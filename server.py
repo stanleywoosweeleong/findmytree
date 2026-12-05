@@ -21,6 +21,8 @@ def init():
         db.executescript('''CREATE TABLE IF NOT EXISTS trees(id TEXT PRIMARY KEY, created TEXT, data TEXT);
         CREATE TABLE IF NOT EXISTS inspections(id TEXT PRIMARY KEY, tree_id TEXT REFERENCES trees(id), created TEXT, data TEXT);
         CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, tree_id TEXT REFERENCES trees(id), created TEXT, status TEXT, data TEXT);''')
+        # "Investigating" was renamed "Acknowledged" (same as the Supabase migration).
+        db.execute("UPDATE reports SET status='Acknowledged' WHERE status='Investigating'")
 
 def stamp():
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
@@ -159,7 +161,7 @@ class Handler(SimpleHTTPRequestHandler):
                 elif path == '/api/report-status':
                     ident = clean(data, 'id', True)
                     status = clean(data, 'status', True)
-                    if status not in {'New', 'Investigating', 'Resolved'}:
+                    if status not in {'New', 'Acknowledged', 'Resolved'}:
                         raise ValueError('Invalid status.')
                     if not db.execute('UPDATE reports SET status=? WHERE id=?', (status, ident)).rowcount:
                         raise ValueError('Report not found.')

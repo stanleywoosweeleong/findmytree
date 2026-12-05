@@ -307,11 +307,10 @@ do $$ begin
  -- A planter cannot acknowledge their own claim.
  begin perform public.ft_review_planting('e3000000-0000-0000-0000-000000000001',true); raise exception 'Self-acknowledged';
  exception when raise_exception then if sqlerrm not like 'Only the tree%' then raise; end if; end;
- -- No claim without accurate GPS.
- begin
-  perform public.ft_sync_record('e3000000-0000-0000-0000-000000000002','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"A","town":"A","photo":"data:image/jpeg;base64,AAAA","accuracy":"149","planted_by_me":"yes","planter_name":"Aisyah Rahman"}',now());
-  raise exception 'Claim accepted with poor GPS';
- exception when insufficient_privilege then null; end;
+ -- No claim without accurate GPS, but the tree itself is still saved.
+ perform public.ft_sync_record('e3000000-0000-0000-0000-000000000002','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"A","district":"A","town":"A","photo":"data:image/jpeg;base64,AAAA","accuracy":"149","planted_by_me":"yes","planter_name":"Aisyah Rahman"}',now());
+ if not exists(select 1 from public.ft_trees where id='e3000000-0000-0000-0000-000000000002') then raise exception 'Refused claim blocked its tree'; end if;
+ if exists(select 1 from public.ft_plantings where tree_id='e3000000-0000-0000-0000-000000000002') then raise exception 'Claim accepted with poor GPS'; end if;
  -- Nobody can claim a tree someone else registered.
  begin insert into public.ft_plantings(tree_id,planter_name,planted_on) values ('e3000000-0000-0000-0000-000000000001','X Y',current_date); raise exception 'Double claim';
  exception when unique_violation then null; end;
@@ -357,4 +356,27 @@ do $$ begin
  begin perform * from public.ft_plantings; raise exception 'Public can read plantings'; exception when insufficient_privilege then null; end;
  if (select status from public.ft_tree_planting('e3000000-0000-0000-0000-000000000001'))<>'Acknowledged' then raise exception 'Public status wrong'; end if;
 end $$;
+rollback;
+
+-- Report limits apply per source: one sender using up their allowance does not
+-- block anyone else.
+begin;
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+set local request.headers='{"cf-connecting-ip":"203.0.113.7"}';
+do $$ begin
+ for i in 1..30 loop
+  insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Flood"}');
+ end loop;
+ begin
+  insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Flood"}');
+  raise exception 'Per-source report limit not enforced';
+ exception when raise_exception then if sqlerrm not like 'Too many submissions%' then raise; end if; end;
+end $$;
+set local request.headers='{"cf-connecting-ip":"198.51.100.20"}';
+insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Genuine"}');
+-- No address known: only the overall backstop applies.
+set local request.headers='{}';
+do $$ begin for i in 1..35 loop insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"No address"}'); end loop; end $$;
 rollback;

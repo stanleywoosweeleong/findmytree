@@ -6,10 +6,11 @@ const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'findmytree-update-'));
 fs.cpSync(path.join(__dirname,'../../static'),ROOT,{recursive:true});
-let fail=false;
+let fail=false,missing=null;
 const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{
  if(fail){res.writeHead(503);return res.end('ERROR PAGE');}
+ if(missing&&req.url.split('?')[0].endsWith(missing)){res.writeHead(404);return res.end('not found');}
  const u=decodeURIComponent(req.url.split('?')[0]),f=path.join(ROOT,u.endsWith('/')?u+'index.html':u);
  fs.stat(f,(e,s)=>{if(e||!s.isFile()){res.writeHead(404);return res.end('not found');}
   res.writeHead(200,{'content-type':TYPES[path.extname(f)]||'application/octet-stream','cache-control':'max-age=600'});fs.createReadStream(f).pipe(res);});
@@ -56,10 +57,27 @@ const server=http.createServer((req,res)=>{
   // A new sw.js must remove this app's old hash-versioned cache but never another app's cache.
   await page.evaluate(async()=>{await caches.open('other-app-v3');await caches.open('findmytree-shell-227ff680da89');});
   fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// new worker');
-  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));await settle();
+  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
+  await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !r.installing&&!r.waiting&&r.active?.state==='activated';},null,{timeout:15000,polling:300});await settle();
   const names=await page.evaluate(()=>caches.keys());
   assert(names.includes('other-app-v3'),'caches of other apps on the origin survive');
   assert(!names.includes('findmytree-shell-227ff680da89'),'old versioned cache is removed');
+
+  // A new worker that cannot save every file must not take over: the old one
+  // and its saved app stay (a weak connection mid-update keeps the app usable).
+  await page.evaluate(async()=>{await caches.open('findmytree-shell-0ld0ld0ld0ld');});
+  missing='icons/maskable-512.png';fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// newer worker');
+  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{}));await settle();
+  assert((await page.evaluate(()=>caches.keys())).includes('findmytree-shell-0ld0ld0ld0ld'),'failed install: the new worker never activated');
+  assert(await page.evaluate(async()=>!!(await (await caches.open('findmytree-shell')).match('./icons/maskable-512.png'))),'failed install: saved files untouched');
+  missing=null;
+  // A saved copy missing a file still checks for updates, fills the gap and offers the refresh.
+  await page.evaluate(async()=>{const c=await caches.open('findmytree-shell');for(const k of await c.keys())if(k.url.endsWith('maskable-512.png'))await c.delete(k);});
+  fs.appendFileSync(path.join(ROOT,'app.js'),'\n// changed again');
+  await page.reload();await page.waitForSelector('#updateToast:not([hidden])',{timeout:10000});
+  assert(await page.evaluate(async()=>!!(await (await caches.open('findmytree-shell')).match('./icons/maskable-512.png'))),'incomplete copy refilled');
+  await Promise.all([page.waitForNavigation(),page.click('#updateReload')]);await settle();
+  assert.equal(await bar(),false,'no update bar after refreshing');
 
   fail=true;await page.reload();await settle();
   assert(await page.$('#__new'),'server returning 503: saved app still loads');

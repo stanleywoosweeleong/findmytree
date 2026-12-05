@@ -80,6 +80,11 @@ export function installOffline(client){
        if(cached){cached.inspections=(cached.inspections||[]).filter(i=>i.id!==item.id);cached.inspections.unshift({...item.data,id:item.id,created:new Date().toISOString(),recorded_at:item.recordedAt});await db.put(key,cached);}
       }
       item.status='synced';item.error='';item.syncedAt=new Date().toISOString();
+      // The tree is saved even when its planting claim is refused: say so.
+      if(item.kind==='trees'&&item.data.planted_by_me==='yes'){
+       let claim={error:true};try{claim=await client.rpc('ft_tree_planting',{p_tree_id:item.id});}catch{}
+       if(!claim.error&&Array.isArray(claim.data)&&!claim.data.length)item.error='Tree uploaded, but your planting claim was not accepted. A claim needs a photo and GPS accurate to ±30 m. Open Help → Send feedback if you need help.';
+      }
      }catch(e){item.status=networkError(e)?'pending':'attention';item.error=networkError(e)?'Connection interrupted. Safe on this device; retry when connected.':e.message;if(networkError(e))connectionLost=true;}
      await db.save(item);notify();if(connectionLost)break;
     }

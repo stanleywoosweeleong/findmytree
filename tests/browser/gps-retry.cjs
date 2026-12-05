@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await context.addInitScript(()=>{localStorage.setItem('findmytree-size','xl');
   // Scripted phone GPS: window.gpsPlan lists what each request does in turn.
   window.gpsPlan=[];window.gpsAsked=[];
-  navigator.geolocation.getCurrentPosition=(ok,fail,opts)=>{window.gpsAsked.push(!!opts?.enableHighAccuracy);const step=window.gpsPlan.shift()||'timeout';setTimeout(()=>step==='fix'?ok({coords:{latitude:3.1415,longitude:101.6869,accuracy:40}}):fail({code:step==='denied'?1:3}),50);};});
+  navigator.geolocation.getCurrentPosition=(ok,fail,opts)=>{window.gpsAsked.push(!!opts?.enableHighAccuracy);window.gpsAges=(window.gpsAges||[]).concat(opts?.maximumAge);const step=window.gpsPlan.shift()||'timeout';setTimeout(()=>step==='fix'?ok({coords:{latitude:3.1415,longitude:101.6869,accuracy:40}}):fail({code:step==='denied'?1:step==='off'?2:3}),50);};});
  await context.route('https://lykqikjuzzlghjwdolpo.supabase.co/**',route=>{const url=new URL(route.request().url());let data=[];if(url.pathname==='/auth/v1/user')data=authSession.user;else if(url.pathname==='/auth/v1/token')data=authSession;return route.fulfill({status:200,json:data,headers:{'access-control-allow-origin':'*'}});});
  await context.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{address:{road:'Persiaran Tuanku Ja\'afar',city:'Kuala Lumpur',state:'W.P. Kuala Lumpur'}}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -29,6 +29,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await page.evaluate(()=>{window.gpsPlan=['timeout','fix'];});await clear();await page.locator('#gps').click();
  await status.getByText('Phone-reported accuracy: ±40 m',{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>document.querySelector('#entryForm').elements.lat.value.slice(0,6)),'3.1415');
+ assert(await page.evaluate(()=>window.gpsAges.every(a=>a===0)),'never accepts a reading saved earlier');
+ // No position at all (location switched off): retried, then says to check the setting.
+ await page.evaluate(()=>{window.gpsPlan=['off','off'];window.gpsAsked=[];});await clear();await page.locator('#gps').click();
+ await status.getByText('Your phone could not find its location.',{exact:false}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.gpsAsked),[true,false]);
  // Blocked: no second try, and the message says where to allow it.
  await page.evaluate(()=>{window.gpsPlan=['denied'];window.gpsAsked=[];});await clear();await page.locator('#gps').click();
  await status.getByText('Location is blocked for FindMyTree.',{exact:false}).waitFor();

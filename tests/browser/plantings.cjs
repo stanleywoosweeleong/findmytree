@@ -7,7 +7,7 @@ const pendingTree={id:'f3000000-0000-0000-0000-000000000002',authority_id:null,l
 const acknowledged={tree_id:myTree.id,planter:PLANTER,planter_name:'Aisyah Rahman',planted_on:'2026-12-01',status:'Acknowledged',review_note:'',acknowledged_by:'FindMyTree administrators',reviewed_at:'2026-12-03T00:00:00Z',certificate_no:'FMT-2026-00001',created:'2026-12-01T00:00:00Z'};
 const pending={tree_id:pendingTree.id,planter:STRANGER,planter_name:'Lim Wei',planted_on:'2026-12-04',status:'Pending',review_note:'',acknowledged_by:'',reviewed_at:null,certificate_no:null,created:'2026-12-04T00:00:00Z'};
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:'x@example.test',app_metadata:{provider:'google'},user_metadata:{full_name:'Aisyah Rahman'}}};}
-async function open(browser,{user,admin=false,rows=[],geo={latitude:3.0738,longitude:101.5183,accuracy:8}}){
+async function open(browser,{user,admin=false,rows=[],refuse=false,geo={latitude:3.0738,longitude:101.5183,accuracy:8}}){
  const context=await browser.newContext({viewport:{width:390,height:844},geolocation:geo,permissions:['geolocation']});
  const calls=[],s=session(user);
  await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
@@ -18,7 +18,7 @@ async function open(browser,{user,admin=false,rows=[],geo={latitude:3.0738,longi
   else if(p.endsWith('/ft_admins'))data=admin?[{user_id:user}]:[];
   else if(p.endsWith('/ft_plantings')){if(req.method()==='PATCH'){calls.push(['rename',req.postDataJSON()]);data={tree_id:myTree.id};}else data=rows;}
   else if(p.endsWith('/ft_trees')){data=[myTree,pendingTree];if(url.searchParams.has('id'))data=data.find(t=>'eq.'+t.id===url.searchParams.get('id'));}
-  else if(p.endsWith('/rpc/ft_tree_planting')){const id=req.postDataJSON().p_tree_id;data=id===myTree.id?[{status:'Acknowledged',planted_on:'2026-12-01'}]:[{status:'Pending',planted_on:'2026-12-04'}];}
+  else if(p.endsWith('/rpc/ft_tree_planting')){const id=req.postDataJSON().p_tree_id;data=id===myTree.id?[{status:'Acknowledged',planted_on:'2026-12-01'}]:refuse?[]:[{status:'Pending',planted_on:'2026-12-04'}];}
   else if(p.includes('/rpc/')){calls.push([p.split('/').pop(),req.postDataJSON()]);data=req.postDataJSON().p_id||null;}
   return route.fulfill({status:200,json:data,headers:{'access-control-allow-origin':'*'}});
  });
@@ -98,6 +98,16 @@ async function open(browser,{user,admin=false,rows=[],geo={latitude:3.0738,longi
   for(let i=0;i<50&&!v.calls.some(x=>x[0]==='ft_review_planting');i++)await v.page.waitForTimeout(100);
   assert.deepEqual(v.calls.find(x=>x[0]==='ft_review_planting')[1],{p_tree_id:pendingTree.id,p_acknowledge:true,p_note:''});
   assert.deepEqual(v.errors,[]);await v.context.close();
+  // 5. The server saved the tree but refused the claim: the sync screen says so.
+  const r=await open(browser,{user:PLANTER,rows:[acknowledged],refuse:true});
+  await r.page.getByRole('button',{name:'Plant a tree'}).click();
+  await r.page.locator('#placeSummary').filter({hasText:'Persiaran Sultan'}).waitFor();
+  await r.page.locator('[name="image"]').setInputFiles({name:'t.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
+  await r.page.getByRole('button',{name:/Save tree on device|Create tree record/}).click();
+  for(let i=0;i<100&&!r.calls.some(c=>c[0]==='ft_sync_record');i++)await r.page.waitForTimeout(100);
+  await r.page.waitForTimeout(800);await r.page.locator('#queueButton').dispatchEvent('click');
+  await r.page.locator('#modalBody .error').filter({hasText:'your planting claim was not accepted'}).waitFor();
+  assert.deepEqual(r.errors,[]);await r.context.close();
   console.log('PASS: planting claim with nickname, GPS/photo rules, My trees, private certificate, verification.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

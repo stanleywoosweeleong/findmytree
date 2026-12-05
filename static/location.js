@@ -22,12 +22,15 @@ window.treeLocation=(()=>{
   try{return await inFlight;}catch{return null;}finally{inFlight=null;}
  }
  // Ask for a precise fix; if the phone has no signal in time, try once more at
- // lower accuracy (or a reading from the last two minutes) before giving up.
- // Errors carry .code: 'denied' (location blocked) or 'nosignal'.
+ // lower accuracy before giving up. Both ask for a fresh reading, never one the
+ // phone saved earlier: the user may have walked to another tree since.
+ // Errors carry .code: 'denied' (blocked for the app), 'off' (no position: often location
+ // switched off on the phone) or 'nosignal'.
  const DENIED='Location is blocked for FindMyTree. Allow it in your phone settings, then tap Use my location again. iPhone: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App. Android: tap the icon beside the web address → Permissions → Location.';
+ const OFF='Your phone could not find its location. Check that Location is switched on in the phone settings (Location Services on iPhone), step into the open, then tap Use my location again.';
  const NOSIGNAL='No GPS signal yet. Step into the open, away from buildings and thick trees, then tap Use my location again.';
- function fail(e){const err=Error(e&&e.code===1?DENIED:NOSIGNAL);err.code=e&&e.code===1?'denied':'nosignal';return err;}
+ function fail(e){const code=e&&e.code===1?'denied':e&&e.code===2?'off':'nosignal';const err=Error({denied:DENIED,off:OFF,nosignal:NOSIGNAL}[code]);err.code=code;return err;}
  function ask(opts){return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,opts));}
- async function capture(){if(!navigator.geolocation){const err=Error('GPS is unavailable in this browser.');err.code='nosignal';throw err;}let p;try{p=await ask({enableHighAccuracy:true,timeout:15000,maximumAge:0});}catch(e){if(e&&e.code===1)throw fail(e);try{p=await ask({enableHighAccuracy:false,timeout:15000,maximumAge:120000});}catch(e2){throw fail(e2);}}lastFix={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:Math.round(p.coords.accuracy),captured:Date.now()};return lastFix;}
+ async function capture(){if(!navigator.geolocation){const err=Error('GPS is unavailable in this browser.');err.code='nosignal';throw err;}let p;try{p=await ask({enableHighAccuracy:true,timeout:15000,maximumAge:0});}catch(e){if(e&&e.code===1)throw fail(e);try{p=await ask({enableHighAccuracy:false,timeout:15000,maximumAge:0});}catch(e2){throw fail(e2);}}lastFix={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:Math.round(p.coords.accuracy),captured:Date.now()};return lastFix;}
  return {lookup:(lat,lng)=>{const task=tail.then(()=>performLookup(lat,lng));tail=task.catch(()=>{});return task;},capture,last:()=>lastFix&&Date.now()-lastFix.captured<300000?lastFix:null};
 })();

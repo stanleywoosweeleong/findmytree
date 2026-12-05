@@ -78,7 +78,7 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - Anyone can flag a record with **Record is wrong / duplicate**. Administrators can **Hide this record** from the public and show it again later.
 - Names and email addresses of the people who add records are not shown publicly.
 - **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it under **Staff approvals → Tester feedback**.
-- Hourly limits stop flooding: 100 trees and 150 observations per account, 300 reports and 100 feedback messages across everyone.
+- Hourly limits stop flooding: 100 trees and 150 observations per account; 30 reports and 10 feedback messages per account or connection, with an overall backstop.
 
 ### Plant a tree: nicknames, verification and certificates
 
