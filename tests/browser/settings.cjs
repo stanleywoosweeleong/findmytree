@@ -57,6 +57,16 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
   await page.locator('#helpFeedback').click();
   await page.locator('#modalTitle').filter({hasText:'Hantar maklum balas'}).waitFor();
   await page.locator('#close').click();
+  // Tree pages and forms follow the language; submitted values stay English.
+  await page.locator('#list .record').first().click();
+  await page.locator('#modalBody').getByText('Garis masa pertumbuhan').waitFor();
+  await page.locator('#modalBody').getByText('Jalan / tapak').waitFor();
+  await page.locator('#close').click();
+  await page.locator('#publicReport').click();
+  await page.locator('#modalBody').getByText('Apakah masalahnya?').waitFor();
+  const opt=await page.locator('#modalBody select option').filter({hasText:'Pokok condong'}).first();
+  assert.equal(await opt.getAttribute('value'),'Leaning tree','report value stays English');
+  await page.locator('#close').click();
   // Back to English and light.
   await page.locator('.nav[data-action="settings"]').click();
   await page.locator('#settingsForm label').filter({hasText:'English'}).click();

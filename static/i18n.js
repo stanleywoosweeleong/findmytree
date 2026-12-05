@@ -198,7 +198,38 @@ function apply(root=document){
  root.querySelectorAll('[data-i18n-aria]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nAria)));
  root.querySelectorAll('[data-i18n-title]').forEach(e=>e.title=t(e.dataset.i18nTitle));
 }
-function set(l){if(!LANGS[l])return;lang=l;try{localStorage.setItem(KEY,l);}catch{}apply();dispatchEvent(new CustomEvent('languagechange-app',{detail:l}));}
-window.I18N={LANGS,t,count,cond,apply,set,get lang(){return lang;}};
+function set(l){if(!LANGS[l])return;lang=l;try{localStorage.setItem(KEY,l);}catch{}apply();if(document.body)translateTree(document.body);dispatchEvent(new CustomEvent('languagechange-app',{detail:l}));}
+// ---- Forms, tree pages and messages -------------------------------------
+// static/i18n-phrases.js lists each English sentence the app shows with its
+// Malay, Chinese and Tamil versions (and patterns for sentences with numbers or
+// names). Text is swapped as it appears on screen; the English original is kept
+// so switching language (or back to English) is exact. Values sent to the
+// database (for example a tree's condition) stay in English.
+const COL={ms:0,zh:1,ta:2},orig=new WeakMap(),origAttr=new WeakMap(),ATTRS=['placeholder','aria-label','title','alt'];
+function phrase(en){
+ const P=window.I18N_PHRASES;if(lang==='en'||!P)return null;
+ const m=en.match(/^(\s*)([\s\S]*?)(\s*)$/),core=m[2];if(!core)return null;
+ const hit=P.text[core];if(hit&&hit[COL[lang]])return m[1]+hit[COL[lang]]+m[3];
+ for(const [re,tr] of P.patterns){const r=core.match(re);if(r&&tr[COL[lang]]){let out=tr[COL[lang]].replace(/\$(\d)/g,(x,i)=>{const v=r[+i]||'';const inner=phrase(v);return inner??v;});return m[1]+out+m[3];}}
+ return null;
+}
+const skipEl=e=>!e||e.closest('[data-i18n],[translate="no"],script,style,textarea,.leaflet-control-attribution,.leaflet-tile-pane');
+let busy=false;
+function doText(n){if(skipEl(n.parentElement))return;let en=orig.get(n);if(en===undefined||(n.nodeValue!==en&&n.nodeValue!==n._fmt)){en=n.nodeValue;orig.set(n,en);}
+ if(n.parentElement.tagName==='OPTION'&&!n.parentElement.hasAttribute('value'))n.parentElement.setAttribute('value',en.trim());
+ const tr=lang==='en'?en:(phrase(en)??en);n._fmt=tr;if(n.nodeValue!==tr)n.nodeValue=tr;}
+function doAttrs(e){if(skipEl(e))return;let o=origAttr.get(e);if(!o){o={};origAttr.set(e,o);}
+ for(const a of ATTRS){if(!e.hasAttribute(a)||(a==='aria-label'&&e.dataset.i18nAria)||(a==='title'&&e.dataset.i18nTitle))continue;const cur=e.getAttribute(a);if(o[a]===undefined||(cur!==o[a]&&cur!==o['_'+a]))o[a]=cur;const tr=lang==='en'?o[a]:(phrase(o[a])??o[a]);o['_'+a]=tr;if(cur!==tr)e.setAttribute(a,tr);}}
+function translateTree(root){busy=true;try{
+ if(root.nodeType===3){doText(root);return;}if(root.nodeType!==1)return;
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(/[A-Za-z஀-௿一-鿿]/.test(n.nodeValue))doText(n);
+ if(root.hasAttribute&&ATTRS.some(a=>root.hasAttribute(a)))doAttrs(root);root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(doAttrs);
+}finally{busy=false;}}
+const observer=new MutationObserver(list=>{if(busy)return;for(const m of list){if(m.type==='childList')m.addedNodes.forEach(translateTree);else if(m.type==='characterData')translateTree(m.target);else if(m.type==='attributes')translateTree(m.target);}observer.takeRecords();});
+function startObserver(){translateTree(document.body);observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});}
+if(document.body)startObserver();else document.addEventListener('DOMContentLoaded',startObserver);
+const LOCALES={en:undefined,ms:'ms-MY',zh:'zh-CN',ta:'ta-MY'};
+function tr(en){return phrase(en)??en;}
+window.I18N={LANGS,t,count,cond,apply,set,tr,translateTree,get lang(){return lang;},get locale(){return LOCALES[lang];}};
 apply();
 })();
