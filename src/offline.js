@@ -13,9 +13,9 @@ export function installOffline(client){
  const notify=()=>window.dispatchEvent(new Event('fieldqueuechange'));
  const mine=async()=> (await db.entries()).filter(i=>i.owner===owner() || i.owner===null);
  const cacheKey=path=>path==='trees'?'trees':`${owner()||'public'}:${path}`;
- async function loadProfile(){const saved=await db.get('profile');if(saved){auth.restoreProfile(saved);identityOffline=true;}return Boolean(saved&&(saved.memberships.length||saved.isAdmin));}
+ async function loadProfile(){const saved=await db.get('profile');if(saved){auth.restoreProfile(saved);identityOffline=true;}return Boolean(saved&&saved.userId);}
  auth.init=async()=>{
-  if(!navigator.onLine){await loadProfile();return Boolean(auth.status().signedIn&&(auth.authorities(true).length||auth.status().isAdmin));}
+  if(!navigator.onLine){await loadProfile();return auth.status().signedIn;}
   try{const result=await onlineInit();await db.put('profile',auth.exportProfile());identityOffline=false;connectionLost=false;return result;}
   catch(e){if(!networkError(e))throw e;connectionLost=true;return loadProfile();}
  };
@@ -37,7 +37,7 @@ export function installOffline(client){
  }
  window.cloudApi=async(path,data)=>{
   if(data&&['trees','inspections','reports'].includes(path)){
-   if(path!=='reports'&&!owner())throw Error('Sign in while online before recording staff work.');
+   if(path!=='reports'&&!owner())throw Error('Sign in with Google while online before mapping trees.');
    const item={id:crypto.randomUUID(),kind:path,data:structuredClone(data),owner:owner(),recordedAt:new Date().toISOString(),status:'pending',error:''};
    await db.save(item);notify();void sync();return {id:item.id,queued:true};
   }

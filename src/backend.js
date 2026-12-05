@@ -6,16 +6,19 @@ if(window.cloudEnabled){
   const client=createClient(config.supabaseUrl,config.publishableKey,{global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)})},auth:{autoRefreshToken:navigator.onLine}});
   const unwrap=({data,error})=>{if(error)throw Error(error.message);return data;};
   let authorities=[],memberships=[],session=null,isAdmin=false;
-  const treeColumns='id,authority_id,created,lat,lng,condition,condition_recorded_at,data';
+  const treeColumns='id,authority_id,created,lat,lng,condition,condition_recorded_at,hidden,data';
+  const inspectionColumns='id,tree_id,authority_id,created,condition,notes,photo,recorded_at';
   const flatten=row=>({species:'',state:'',district:'',town:'',road:'',landmark:'',...row.data,...Object.fromEntries(Object.entries(row).filter(([k])=>k!=='data')),authority:authorities.find(a=>a.id===row.authority_id)?.name||''});
   async function all(table){let result=[];for(let from=0;;from+=200){const batch=unwrap(await client.from(table).select(table==='ft_trees'?treeColumns:'*').order('id').range(from,from+199));result.push(...batch);if(batch.length<200)return result;}}
-  async function identity(){const {data,error}=await client.auth.getSession();if(error)throw error;session=data.session;memberships=session?unwrap(await client.from('ft_memberships').select('authority_id').eq('user_id',session.user.id)):[];isAdmin=session?Boolean(unwrap(await client.from('ft_admins').select('user_id').eq('user_id',session.user.id)).length):false;return Boolean(session && (memberships.length||isAdmin));}
+  async function identity(){const {data,error}=await client.auth.getSession();if(error)throw error;session=data.session;memberships=session?unwrap(await client.from('ft_memberships').select('authority_id').eq('user_id',session.user.id)):[];isAdmin=session?Boolean(unwrap(await client.from('ft_admins').select('user_id').eq('user_id',session.user.id)).length):false;return Boolean(session);}
   window.cloudAuth={
     exportProfile(){return {userId:session?.user.id,email:session?.user.email,authorities,memberships,isAdmin};},
     restoreProfile(p){session=p.userId?{user:{id:p.userId,email:p.email}}:null;authorities=p.authorities||[];memberships=p.memberships||[];isAdmin=p.isAdmin||false;},
     async init(){authorities=await all('ft_authorities');return identity();},
     async login(){const response=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});if(!response.ok)throw Error('Unable to check sign-in service. Please try again.');if(!(await response.json()).external?.google)throw Error('Google sign-in is awaiting administrator configuration. Please contact the FindMyTree administrator.');unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}}));},
-    status(){return {signedIn:Boolean(session),isAdmin,email:session?.user.email,fullName:session?.user.user_metadata?.full_name||'',userId:session?.user.id};},
+    status(){return {signedIn:Boolean(session),isAdmin,isStaff:memberships.length>0,email:session?.user.email,fullName:session?.user.user_metadata?.full_name||'',userId:session?.user.id};},
+    async claimTree(id,authorityId){unwrap(await client.rpc('ft_claim_tree',{p_tree_id:id,p_authority_id:authorityId}));},
+    async setHidden(id,hidden){unwrap(await client.rpc('ft_set_tree_hidden',{p_tree_id:id,p_hidden:hidden}));},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
     async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
     async requestAccess(requested_authority,full_name){unwrap(await client.from('ft_access_requests').insert({requested_authority,full_name}));},
@@ -30,11 +33,11 @@ if(window.cloudEnabled){
       if(path==='staff')return {authenticated:await identity()};
       if(path==='trees')return (await all('ft_trees')).map(flatten);
       if(path==='reports')return (await all('ft_reports')).map(flatten);
-      if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());const inspections=await identity()?unwrap(await client.from('ft_inspections').select('*').eq('tree_id',id).order('created',{ascending:false})):[];return {...flatten(tree),inspections};}
+      if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());await identity();const [inspections,treeReports]=await Promise.all([client.from('ft_inspections').select(inspectionColumns).eq('tree_id',id).order('created',{ascending:false}).then(unwrap),client.rpc('ft_tree_reports',{p_tree_id:id}).then(unwrap)]);return {...flatten(tree),inspections,treeReports};}
     }
     if(path==='trees'){
       const {lat,lng,condition,authority_id,...details}=data;
-      const row=unwrap(await client.from('ft_trees').insert({authority_id,lat:+lat,lng:+lng,condition,data:details}).select('id').single());return row;
+      const row=unwrap(await client.from('ft_trees').insert({authority_id:authority_id||null,lat:+lat,lng:+lng,condition,data:details}).select('id').single());return row;
     }
     if(path==='reports'){
       const {lat,lng,authority_id,tree_id,...details}=data,id=crypto.randomUUID();

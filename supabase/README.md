@@ -30,12 +30,14 @@ For another deployment, apply all migration files in order, configure an owner e
 
 ## Access model
 
-- Anyone: read authority names and public tree records; submit a report to a chosen authority. No report-list or inspection-note access.
-- Assigned staff: register trees, inspect trees and triage reports in their assigned authorities. Memberships cannot be edited by app users.
+- Anyone: read authority names, visible tree records, community observations and the public report summary of a tree (`ft_tree_reports`: problem, date, status, handling council; no descriptions, photos or reporter details); submit a report. No report-list or council inspection-note access.
+- Anyone signed in with Google (contributor): map community trees (no council) and add observations to them (`20261206010000_community_mapping.sql`). An observation's council is always copied from its tree by a trigger, so contributors cannot write to council trees.
+- Assigned staff: register trees, inspect trees and triage reports in their assigned authorities, and take over community trees with `ft_claim_tree` (moves the tree's observations and reports to the council). Memberships cannot be edited by app users.
+- Administrators: triage reports without a council and hide or restore records with `ft_set_tree_hidden`. Hidden trees are invisible to everyone else and cannot be changed.
 - Reports concerning registered trees must match the tree's authority (composite foreign key). Reports about unregistered trees accept a district or Not sure and wait for administrator assignment. District selections are not verified geographic boundaries.
 - Inspections are immutable through the client API. The inspection RPC updates the current tree condition and adds history atomically under invoker rights/RLS.
 - Only condition and report status are client-updateable; authority, authorship, location and timestamps cannot be reassigned through updates.
-- Public records exclude staff user IDs. Inspection authorship is visible only to assigned staff.
+- Public records exclude user IDs. Inspection authorship (`created_by`) is not readable by any client.
 
 ## Verification
 

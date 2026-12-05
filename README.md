@@ -66,6 +66,18 @@ Open the [app’s direct URL](https://stanleywoosweeleong.github.io/findmytree/s
 - Private inspection history is available offline only if previously opened on that device. Administrative approvals and report-status changes remain online-only.
 - Keep browser/site data intact until uploads finish. Browser storage can be cleared or evicted; avoid private/incognito mode, use **Export device backup**, and sync before moving devices. The browser may grant persistent storage, but it is not guaranteed. Uploads are not guaranteed while the browser is closed.
 
+### Community mapping and councils
+
+Anyone who signs in with Google can map trees and add observations, anywhere. A council is optional:
+
+- Trees mapped without a council are **Community recorded**. Their records and observations are public, like every tree record.
+- Approved council staff can still file trees under their council (**Council: …**). Council inspection notes stay visible only to that council.
+- When a council joins, its staff open a community tree and choose **Take over for …**. The council then manages the record, its observations and its reports.
+- Reports about council trees go to that council. Every other report is handled by FindMyTree administrators. If no council-managed tree is within 2 km, the reporter is told: *"Report recorded, but no council is assigned to this area yet. This report will be handled by a FindMyTree administrator."*
+- Each tree page shows a public summary of its reports (problem, date, status, who handles it). Descriptions and photos stay private.
+- Anyone can flag a record with **Record is wrong / duplicate**. Administrators can **Hide this record** from the public and show it again later.
+- Names and email addresses of the people who add records are not shown publicly.
+
 ### Quick tree registration for officers
 
 Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:
@@ -102,6 +114,7 @@ python -m http.server 3001
 node tests/browser/offline.cjs
 node tests/browser/update.cjs
 node tests/browser/quick-register.cjs
+node tests/browser/community.cjs
 ```
 
 The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. `update.cjs` checks the self-updating service worker: update notice after a deploy, Refresh, dismissal, old-cache clean-up and loading offline or during a server error. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.

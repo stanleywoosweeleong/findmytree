@@ -117,3 +117,83 @@ select public.ft_assign_report('93000000-0000-0000-0000-000000000001','92000000-
 set local request.jwt.claim.sub='91000000-0000-0000-0000-000000000002';
 do $$ begin if (select count(*) from public.ft_reports)<>1 then raise exception 'Assigned council cannot read report'; end if; end $$;
 rollback;
+-- Community mapping: any Google user maps and observes trees; councils are optional.
+begin;
+insert into auth.users(id) values ('a1000000-0000-0000-0000-000000000001'),('a1000000-0000-0000-0000-000000000002'),('a1000000-0000-0000-0000-000000000003'),('a1000000-0000-0000-0000-000000000004');
+insert into public.ft_authorities(id,name) values ('a2000000-0000-0000-0000-000000000001','Community test council');
+insert into public.ft_memberships values ('a1000000-0000-0000-0000-000000000002','a2000000-0000-0000-0000-000000000001');
+insert into public.ft_admins values ('a1000000-0000-0000-0000-000000000003');
+-- 1: contributor (Google, no council) maps a community tree, but cannot file it under a council.
+set local role authenticated;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+select public.ft_sync_record('a3000000-0000-0000-0000-000000000001','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"R","landmark":"Not recorded","district":"D","town":"D"}',now()-interval '1 hour');
+do $$ begin
+ if (select authority_id from public.ft_trees where id='a3000000-0000-0000-0000-000000000001') is not null then raise exception 'Community tree got a council'; end if;
+ begin insert into public.ft_trees(authority_id,lat,lng,condition,data) values ('a2000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}'); raise exception 'Contributor filed a tree under a council'; exception when insufficient_privilege then null; end;
+end $$;
+select public.ft_sync_record('a3000000-0000-0000-0000-000000000002','inspections','{"tree_id":"a3000000-0000-0000-0000-000000000001","condition":"Needs attention","notes":"Community observation"}',now());
+do $$ begin if (select condition from public.ft_trees where id='a3000000-0000-0000-0000-000000000001')<>'Needs attention' then raise exception 'Community observation did not update condition'; end if; end $$;
+-- 2: a signed-in account that did not use Google cannot map.
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000004';
+set local request.jwt.claims='{"app_metadata":{"provider":"email"}}';
+do $$ begin
+ begin insert into public.ft_trees(lat,lng,condition,data) values (3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}'); raise exception 'Non-Google account mapped a tree'; exception when insufficient_privilege then null; end;
+end $$;
+-- 3: council staff register a council tree; a contributor cannot observe it, even by naming no council.
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000002';
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+insert into public.ft_trees(id,authority_id,lat,lng,condition,data) values ('a3000000-0000-0000-0000-000000000003','a2000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"C","landmark":"C","district":"C","town":"C"}');
+select public.ft_record_inspection('a3000000-0000-0000-0000-000000000003','Monitor','Council note','');
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000001';
+do $$ begin
+ begin insert into public.ft_inspections(tree_id,authority_id,condition,notes) values ('a3000000-0000-0000-0000-000000000003',null,'Healthy','Spoof'); raise exception 'Contributor observed a council tree'; exception when insufficient_privilege then null; end;
+ update public.ft_trees set condition='Healthy' where id='a3000000-0000-0000-0000-000000000003';
+ if found then raise exception 'Contributor changed a council tree'; end if;
+ if exists(select 1 from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000003') then raise exception 'Council notes visible to contributor'; end if;
+end $$;
+-- 4: the public sees community trees and observations, and a privacy-safe report summary.
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+select public.ft_sync_record('a3000000-0000-0000-0000-000000000004','reports','{"tree_id":"a3000000-0000-0000-0000-000000000001","lat":"3","lng":"101","road":"R","landmark":"L","problem":"Leaning tree","description":"Private detail"}',now());
+do $$ begin
+ if (select count(*) from public.ft_trees)<>2 then raise exception 'Public cannot see trees'; end if;
+ if (select count(*) from public.ft_inspections)<>1 then raise exception 'Public should see only community observations'; end if;
+ if (select problem from public.ft_tree_reports('a3000000-0000-0000-0000-000000000001'))<>'Leaning tree' then raise exception 'Public report summary missing'; end if;
+ if (select council from public.ft_tree_reports('a3000000-0000-0000-0000-000000000001')) is not null then raise exception 'Community report has a council'; end if;
+ begin insert into public.ft_trees(lat,lng,condition,data) values (3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}'); raise exception 'Anonymous mapping allowed'; exception when insufficient_privilege then null; end;
+end $$;
+-- 5: reports about a community tree wait for administrators.
+set local role authenticated;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000003';
+do $$ begin if not exists(select 1 from public.ft_reports where id='a3000000-0000-0000-0000-000000000004' and authority_id is null) then raise exception 'Community report not in admin triage'; end if; end $$;
+-- 6: only council members (or admins) can take over a community tree; it brings its history and reports.
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000001';
+do $$ begin begin perform public.ft_claim_tree('a3000000-0000-0000-0000-000000000001','a2000000-0000-0000-0000-000000000001'); raise exception 'Non-member claimed a tree'; exception when raise_exception then if sqlerrm<>'Council access required' then raise; end if; end; end $$;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000002';
+select public.ft_claim_tree('a3000000-0000-0000-0000-000000000001','a2000000-0000-0000-0000-000000000001');
+do $$ begin
+ if (select authority_id from public.ft_trees where id='a3000000-0000-0000-0000-000000000001')<>'a2000000-0000-0000-0000-000000000001' then raise exception 'Claim failed'; end if;
+ if (select count(*) from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000001')<>1 then raise exception 'Council cannot read claimed history'; end if;
+ if (select count(*) from public.ft_reports where id='a3000000-0000-0000-0000-000000000004')<>1 then raise exception 'Council did not receive the tree report'; end if;
+ begin perform public.ft_claim_tree('a3000000-0000-0000-0000-000000000001','a2000000-0000-0000-0000-000000000001'); raise exception 'Tree claimed twice'; exception when raise_exception then if sqlerrm not like 'Tree not found%' then raise; end if; end;
+end $$;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000001';
+do $$ begin
+ update public.ft_trees set condition='Healthy' where id='a3000000-0000-0000-0000-000000000001';
+ if found then raise exception 'Contributor still edits a claimed tree'; end if;
+end $$;
+-- 7: only administrators hide records; hidden trees disappear for everyone else.
+do $$ begin begin perform public.ft_set_tree_hidden('a3000000-0000-0000-0000-000000000003',true); raise exception 'Non-admin hid a tree'; exception when raise_exception then if sqlerrm<>'Administrator access required' then raise; end if; end; end $$;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000003';
+select public.ft_set_tree_hidden('a3000000-0000-0000-0000-000000000003',true);
+do $$ begin if (select count(*) from public.ft_trees where hidden)<>1 then raise exception 'Admin cannot see hidden tree'; end if; end $$;
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+do $$ begin
+ if exists(select 1 from public.ft_trees where id='a3000000-0000-0000-0000-000000000003') then raise exception 'Hidden tree visible to public'; end if;
+ if exists(select 1 from public.ft_tree_reports('a3000000-0000-0000-0000-000000000003')) then raise exception 'Reports of hidden tree visible'; end if;
+end $$;
+rollback;
