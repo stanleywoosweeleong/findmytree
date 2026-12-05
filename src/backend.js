@@ -17,7 +17,7 @@ if(window.cloudEnabled){
     async requestAccess(requested_authority){unwrap(await client.from('ft_access_requests').insert({requested_authority}));},
     async review(userId,approve,authorityId){unwrap(await client.rpc('ft_review_access',{p_user_id:userId,p_approve:approve,p_authority_id:authorityId||null}));await identity();},
     async addAuthority(name,state){unwrap(await client.from('ft_authorities').insert({name,state}));authorities=await all('ft_authorities');},
-    async joinAuthority(authority_id){unwrap(await client.from('ft_memberships').insert({user_id:session.user.id,authority_id}));await identity();},
+    async joinAuthority(authority_id){unwrap(await client.from('ft_memberships').upsert({user_id:session.user.id,authority_id},{onConflict:'user_id,authority_id',ignoreDuplicates:true}));await identity();},
     async logout(){unwrap(await client.auth.signOut());memberships=[];session=null;isAdmin=false;},
     authorities(staff=false){return authorities.filter(a=>!staff||memberships.some(m=>m.authority_id===a.id));}
   };
