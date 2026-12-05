@@ -6,7 +6,7 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
   const context=await browser.newContext({viewport:{width:390,height:844}});
-  await context.route(API+'/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/ft_trees')?[tree]:[],headers:{'access-control-allow-origin':'*'}}));
+  await context.route(API+'/**',r=>{const u=new URL(r.request().url());return r.fulfill({json:u.pathname.endsWith('/ft_trees')?(u.searchParams.has('id')?tree:[tree]):[],headers:{'access-control-allow-origin':'*'}});});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(URL_);await page.locator('#list .record').first().waitFor();
 
@@ -65,7 +65,15 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
   await page.locator('#close').click();
   assert.equal(await page.locator('#resultCount').textContent(),'1 tree');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');
+  // The explorer map opens at street level and keeps the zoom the user chose.
+  await page.evaluate(()=>localStorage.removeItem('findmytree-map'));await page.reload();await page.locator('#list .record').first().waitFor();
+  assert.equal(await page.evaluate(()=>map.getZoom()),16,'street level by default');
+  await page.locator('.leaflet-control-zoom-in').click();await page.waitForTimeout(600);
+  await page.locator('#list .record').first().click();await page.locator('#modalTitle').waitFor();await page.locator('#close').click();
+  assert.equal(await page.evaluate(()=>map.getZoom()),17,'opening a tree keeps the chosen zoom');
+  await page.reload();await page.locator('#list .record').first().waitFor();
+  assert.equal(await page.evaluate(()=>map.getZoom()),17,'zoom remembered on the next launch');
   assert.deepEqual(errors,[]);
-  console.log('PASS: Help with About & feedback, four languages, dark mode and text size kept on the device, phone tabs, no double-tap zoom.');
+  console.log('PASS: Help with About & feedback, four languages, dark mode and text size kept on the device, phone tabs, no double-tap zoom, remembered map zoom.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
