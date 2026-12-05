@@ -85,7 +85,9 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:
 
 - **Road, town, district and state** come from an OpenStreetMap street-level lookup of the pin. Without a connection, they are copied from the nearest registered tree (district/town within 1 km, road within 100 m). Values the officer types are never overwritten.
-- **Council** is chosen automatically when the officer belongs to one council; otherwise from registered trees within 2 km, or the council they used last.
+- **Council** is chosen automatically only when the pin is within 2 km of trees that one of the officer's councils already manages. Anywhere else the tree is saved as a community record unless the officer picks a council (needed for a council's very first tree).
+- If the phone reports accuracy worse than ±30 m (typical of laptops and weak GPS), a warning asks the officer to tap the map at the tree.
+- Photos are resized to 1000 px (JPEG quality 0.7), usually 100–150 KB.
 - **Landmark** is optional (saved as "Not recorded"); a missing town uses the district.
 - If the district cannot be worked out, saving opens the details and asks for it.
 - In **Report inbox**, **Register this tree** on an unlinked report copies its pin, road, landmark and district and sets the condition to *Needs attention*. The public report's photo is not copied, because tree records are public and report photos are staff-only. The report is not yet linked to the new tree automatically.

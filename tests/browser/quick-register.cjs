@@ -70,8 +70,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await page.locator('#moreDetails').evaluate(d=>d.open),true,'missing district opens the details');
  assert.equal(await page.locator('#reportDistrict').evaluate(s=>s.validity.valueMissing),true);
  assert.equal(submissions.length,1,'nothing saved without a district');
+ assert.equal(await page.locator('[name="authority_id"]').inputValue(),'','far from the council\'s trees: community record, not the officer\'s council');
+ assert.equal(await page.locator('#accuracyWarn').isVisible(),false,'good GPS: no accuracy warning');
+
+ // 5. Poor accuracy (laptop / weak GPS) shows a warning.
+ await page.getByRole('button',{name:'Close dialog'}).click();
+ await context.setGeolocation({latitude:5.4,longitude:100.3,accuracy:149});
+ await page.getByRole('button',{name:'Register a tree',exact:false}).click();
+ await page.locator('#accuracyWarn').filter({hasText:'±149 m'}).waitFor();
+
+ // 6. Tree list: readable title, short ID, condition with date.
+ await page.getByRole('button',{name:'Close dialog'}).click();
+ const card=page.locator('.record').first();
+ assert.match(await card.innerText(),/Tree on Tree road/);
+ assert.match(await card.innerText(),/#TREE1/);
+ assert.match(await card.innerText(),/checked (1 Dec|Dec 1),? 2026/);
 
  assert.deepEqual(errors,[]);
- console.log('PASS: quick registration from GPS, register from report, nearby-tree fallback and missing-district prompt.');
+ console.log('PASS: quick registration from GPS, register from report, nearby-tree fallback and missing-district prompt, council only near its trees, accuracy warning, readable tree list.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1);});

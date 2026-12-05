@@ -45,6 +45,16 @@ For another deployment, apply all migration files in order, configure an owner e
 
 `sh tests/backend/run.sh` launches an isolated PostgreSQL 17 container and tests actual policies: cross-authority writes, self-escalation, public report privacy, private inspection notes and staff triage. It uses a minimal Auth UID function, not production credentials. Run live Auth/Data API smoke tests after applying the migration as well.
 
+## Data retention
+
+Report status is **New → Acknowledged → Resolved**. A nightly `pg_cron` job (`findmytree-nightly-purge`, 03:17 Malaysia time) runs `ft_private.purge()`:
+
+- trees hidden by an administrator for 30 days are deleted with their observations; reports about them are kept but unlinked;
+- reports resolved for 90 days lose their photo and description (the problem, location, dates and outcome stay);
+- feedback older than one year is deleted.
+
+Run it by hand with `select ft_private.purge();` (as the database owner). Un-hiding a tree within 30 days cancels its deletion.
+
 ## Operational limits
 
 Photos are compressed JPEGs stored alongside records in Postgres for the pilot. Move them to access-controlled object storage before a large rollout. Lists are fetched in pages but the entire inventory is rendered; use viewport queries for large inventories. Public report submission currently requires no login: add an Edge Function with CAPTCHA and rate limiting before advertising the service widely. Database constraints cap each report's size, but are not abuse prevention. Set backup/retention policies and usage alerts in the project dashboard. No email alerts or automatic boundary routing are enabled.

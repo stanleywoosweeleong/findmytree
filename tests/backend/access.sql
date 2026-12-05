@@ -34,9 +34,9 @@ do $$ begin
  if found then raise exception 'Cross council update allowed'; end if;
 end $$;
 set local request.jwt.claim.sub='10000000-0000-0000-0000-000000000001';
-update public.ft_reports set status='Investigating' where id='30000000-0000-0000-0000-000000000001';
+update public.ft_reports set status='Acknowledged' where id='30000000-0000-0000-0000-000000000001';
 do $$ begin
- if (select status from public.ft_reports limit 1)<>'Investigating' then raise exception 'Triage failed'; end if;
+ if (select status from public.ft_reports limit 1)<>'Acknowledged' then raise exception 'Triage failed'; end if;
 end $$;
 rollback;
 -- Google identity alone grants no staff access; approval must be explicit.
@@ -231,5 +231,42 @@ set local request.jwt.claim.sub='b1000000-0000-0000-0000-000000000002';
 do $$ begin
  if (select count(*) from public.ft_feedback)<>2 then raise exception 'Administrator cannot read feedback'; end if;
  if (select created_by from public.ft_feedback where message='Signed-in feedback')<>'b1000000-0000-0000-0000-000000000001' then raise exception 'Feedback sender not recorded'; end if;
+end $$;
+rollback;
+-- Acknowledged status and the nightly clean-up.
+begin;
+insert into auth.users(id) values ('c1000000-0000-0000-0000-000000000001');
+insert into public.ft_trees(id,created_by,lat,lng,condition,data,hidden,hidden_at) values
+ ('c3000000-0000-0000-0000-000000000001','c1000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}',true,now()-interval '31 days'),
+ ('c3000000-0000-0000-0000-000000000002','c1000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}',true,now()-interval '5 days'),
+ ('c3000000-0000-0000-0000-000000000003','c1000000-0000-0000-0000-000000000001',3,101,'Healthy','{"road":"A","landmark":"A","district":"A","town":"A"}',false,null);
+insert into public.ft_inspections(tree_id,condition,notes,created_by) values ('c3000000-0000-0000-0000-000000000001','Healthy','x','c1000000-0000-0000-0000-000000000001');
+insert into public.ft_reports(id,tree_id,lat,lng,data) values
+ ('c5000000-0000-0000-0000-000000000001','c3000000-0000-0000-0000-000000000001',3,101,'{"road":"A","landmark":"A","problem":"P","description":"Old","photo":""}'),
+ ('c5000000-0000-0000-0000-000000000002',null,3,101,'{"road":"A","landmark":"A","problem":"P","description":"Recent"}');
+do $$ begin
+ begin update public.ft_reports set status='Investigating' where id='c5000000-0000-0000-0000-000000000002'; raise exception 'Old status accepted';
+ exception when check_violation then null; end;
+end $$;
+update public.ft_reports set status='Resolved';
+update public.ft_reports set status_changed=now()-interval '91 days' where id='c5000000-0000-0000-0000-000000000001';
+-- Hiding stamps the time; un-hiding clears it.
+update public.ft_trees set hidden=true where id='c3000000-0000-0000-0000-000000000003';
+do $$ begin if (select hidden_at from public.ft_trees where id='c3000000-0000-0000-0000-000000000003') is null then raise exception 'hidden_at not stamped'; end if; end $$;
+update public.ft_trees set hidden=false where id='c3000000-0000-0000-0000-000000000003';
+do $$ begin if (select hidden_at from public.ft_trees where id='c3000000-0000-0000-0000-000000000003') is not null then raise exception 'hidden_at not cleared'; end if; end $$;
+insert into public.ft_feedback(created,message) values (now()-interval '13 months','old'),(now(),'new');
+do $$ declare r jsonb; begin
+ r:=ft_private.purge();
+ if exists(select 1 from public.ft_trees where id='c3000000-0000-0000-0000-000000000001') then raise exception 'Tree hidden 31 days not deleted'; end if;
+ if not exists(select 1 from public.ft_trees where id='c3000000-0000-0000-0000-000000000002') then raise exception 'Recently hidden tree deleted'; end if;
+ if (select tree_id from public.ft_reports where id='c5000000-0000-0000-0000-000000000001') is not null then raise exception 'Report not unlinked'; end if;
+ if (select data from public.ft_reports where id='c5000000-0000-0000-0000-000000000001') ? 'photo' or (select data->>'description' from public.ft_reports where id='c5000000-0000-0000-0000-000000000001')<>'Removed after 90 days' then raise exception 'Old resolved report not trimmed'; end if;
+ if (select data->>'description' from public.ft_reports where id='c5000000-0000-0000-0000-000000000002')<>'Recent' then raise exception 'Recent report trimmed'; end if;
+ if exists(select 1 from public.ft_feedback where message='old') or not exists(select 1 from public.ft_feedback where message='new') then raise exception 'Feedback purge wrong'; end if;
+end $$;
+set local role authenticated;
+do $$ begin
+ begin perform ft_private.purge(); raise exception 'App users can run purge'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;
