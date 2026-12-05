@@ -88,6 +88,7 @@ Anyone signed in with Google who planted a tree can claim it when registering it
 - A claim needs a **photo** and **phone GPS within ±30 m** (the database enforces both). One planter per tree; only the person who registered the tree can claim it.
 - The **council** that looks after the tree, or a FindMyTree **administrator** for community trees, verifies it under **Plantings to verify**: *Acknowledge planting* issues a certificate number; *Can't verify* needs a reason that the planter sees.
 - **My trees** lists the trees you planted and their status. Acknowledged plantings have a **digital certificate** (save as PDF / print) that only the planter and administrators can open. The public sees the nickname and "Planted by a community member", never the planter's name.
+- Every tree's page has a **Growth timeline**: planting, registration and each observation, grouped by the tree's age (*Year 1* is the first twelve months after planting; without a planting date, by calendar year). It shows the age at each check, a strip of photos to compare growth over the years, and, for people who can add observations, a reminder when the tree has not been checked for over a year. *Newest first / Oldest first* switches the order (remembered on that device).
 - No QR tags (they cost money and damage growing trunks) and no CO₂ estimates (no agreed per-species method yet).
 
 ### Quick tree registration for officers

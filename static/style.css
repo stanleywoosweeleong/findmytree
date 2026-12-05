@@ -101,3 +101,26 @@
  #toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);width:max-content}
  .update-toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
+
+/* Growth timeline on a tree's page. */
+.growth{margin-top:26px}
+.growth-top{scroll-margin-top:80px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.growth-top h3{margin:0}
+.link-button{border:0;background:none;color:#205940;font-weight:700;font-size:12px;padding:8px 4px;cursor:pointer}
+.growth-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:10px 0 14px;padding:12px 14px;border-radius:10px;background:#eef5ea;font-size:12px;color:#5a7157}
+.growth-summary strong{font-size:15px;color:#205940;flex-basis:100%}
+.growth-due{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#fff4d9;border:1px solid #ead8a3;font-size:12px}
+.growth-photos{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin-bottom:12px}
+.growth-photos figure{margin:0;flex:0 0 132px;scroll-snap-align:start}
+.growth-photos img{width:132px;height:132px;object-fit:cover;border-radius:9px;display:block}
+.growth-photos figcaption{font-size:11px;color:#5a7157;margin-top:4px;text-align:center}
+.growth-list{list-style:none;margin:0;padding:0 0 0 6px}
+.growth-year{margin:14px 0 6px;font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#7c897d}
+.growth-item{position:relative;display:grid;grid-template-columns:26px 1fr;gap:10px;padding-bottom:16px;font-size:13px}
+.growth-item::before{content:'';position:absolute;left:12px;top:22px;bottom:0;width:2px;background:#dce6d6}
+.growth-dot{width:26px;height:26px;border-radius:50%;background:#eaf1e6;border:2px solid #b7d0ac;display:grid;place-items:center;font-size:13px;z-index:1}
+.growth-item.observation .growth-dot{width:14px;height:14px;margin:6px;background:#fff;border-color:#205940}
+.growth-head{margin:2px 0}
+.growth-item small{color:#829078}
+.growth-notes{white-space:pre-wrap;margin:6px 0}
+.growth-item .detail-photo{margin-top:8px;max-height:150px;width:auto;max-width:100%}
