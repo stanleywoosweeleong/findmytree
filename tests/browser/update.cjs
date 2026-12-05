@@ -30,6 +30,8 @@ const server=http.createServer((req,res)=>{
   for(const i of manifest.icons)assert.equal((await page.request.get(url+i.src)).status(),200,i.src);
   await page.reload();await settle();
   assert.equal(await bar(),false,'unchanged reload shows no update bar');
+  // A second tab left open on the old version (e.g. a forgotten browser tab).
+  const old=await context.newPage();await old.goto(url);await old.waitForTimeout(1500);
 
   const index=path.join(ROOT,'index.html');
   fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('</body>','<i id="__new"></i></body>'));
@@ -39,6 +41,11 @@ const server=http.createServer((req,res)=>{
   await Promise.all([page.waitForNavigation(),page.click('#updateReload')]);await settle();
   assert(await page.$('#__new'),'Refresh loads the new index.html');
   assert.equal(await bar(),false,'no update bar after refreshing');
+  // The other tab is still old. The new version is already saved, yet it must still be offered there.
+  assert.equal(await old.$('#__new'),null,'old tab still shows the old page');
+  await old.evaluate(()=>dispatchEvent(new Event('online')));
+  await old.waitForSelector('#updateToast:not([hidden])',{timeout:10000});
+  await old.close();
 
   fs.appendFileSync(path.join(ROOT,'style.css'),'\n/* changed */');
   await page.reload();await page.waitForSelector('#updateToast:not([hidden])',{timeout:10000});

@@ -61,7 +61,8 @@ self.addEventListener('fetch',event=>{
  if(!isAppPage&&!shellPaths.has(url.pathname))return; // e.g. /api/* stays on the network
  const key=isAppPage?abs(INDEX):url.origin+url.pathname;
  event.respondWith((async()=>{
-  const cached=await caches.match(key,{ignoreSearch:true});
+  // Only our own cache: never an answer from another app's (or an old) cache.
+  const cached=await (await caches.open(CACHE)).match(key,{ignoreSearch:true});
   if(cached)return cached;
   const res=await fetch(req);
   if(res.ok&&res.type==='basic'){const copy=res.clone();caches.open(CACHE).then(c=>c.put(key,copy));}
@@ -69,12 +70,27 @@ self.addEventListener('fetch',event=>{
  })());
 });
 
-// The page drives the update check, so the "updated" message can never be sent
-// before the page is listening for it.
+// A short fingerprint of every saved app file: the app's version.
+async function version(){
+ const cache=await caches.open(CACHE),parts=[];
+ for(const f of SHELL){const res=await cache.match(abs(f));if(!res)return '';parts.push(new Uint8Array(await crypto.subtle.digest('SHA-256',await res.arrayBuffer())));}
+ const all=new Uint8Array(parts.length*32);parts.forEach((h,i)=>all.set(h,i*32));
+ const hash=await crypto.subtle.digest('SHA-256',all);
+ return [...new Uint8Array(hash)].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// The page drives the update check, so no message is sent before it listens.
+// Each page asks once which version it was opened with ("hello"), then on every
+// "check" is told the latest version. A page that is older than the latest sees
+// the update bar, even when another tab already downloaded the new version.
 self.addEventListener('message',event=>{
- if(event.data!=='check')return;
- event.waitUntil(refreshShell().then(async changed=>{
-  if(!changed)return;
-  for(const client of await self.clients.matchAll({type:'window'}))client.postMessage('updated');
- }));
+ const msg=event.data,client=event.source;
+ if(msg==='check'){
+  // Pages built before version tracking send a plain "check": they are old by
+  // definition, so once the new version is saved, offer them the update.
+  event.waitUntil(refreshShell().then(()=>client?.postMessage('updated')));
+  return;
+ }
+ if(msg?.type==='hello'){event.waitUntil(version().then(v=>client?.postMessage({type:'version',when:'opened',version:v})));return;}
+ if(msg?.type==='check')event.waitUntil(refreshShell().then(version).then(v=>client?.postMessage({type:'version',when:'latest',version:v})));
 });

@@ -32,9 +32,18 @@ async function open(browser,{user,admin=false,rows=[],geo={latitude:3.0738,longi
   // 1. Planter registers a tree they planted, with a nickname.
   const a=await open(browser,{user:PLANTER,rows:[acknowledged]});
   const jpeg=await a.page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=2;return c.toDataURL('image/jpeg').split(',')[1];});
-  await a.page.getByRole('button',{name:'Register a tree',exact:false}).click();
+  // Dashboard cards open the matching trees.
+  await a.page.locator('.stat[data-stat="healthy"]').click();
+  assert.equal(await a.page.locator('#conditionFilter').inputValue(),'Healthy');
+  await a.page.locator('.stat[data-stat="districts"]').click();
+  await a.page.locator('[data-district="Petaling"]').click();
+  assert.equal(await a.page.locator('#districtFilter').inputValue(),'Petaling');
+  assert.equal(await a.page.locator('#list .record').count(),2);
+  await a.page.locator('.stat[data-stat="total"]').click();
+  // "Plant a tree" opens the form with the planting part already ticked.
+  await a.page.getByRole('button',{name:'Plant a tree'}).click();
   await a.page.locator('#placeSummary').filter({hasText:'Persiaran Sultan'}).waitFor();
-  await a.page.getByText('I planted this tree').click();
+  assert.equal(await a.page.locator('[name="planted_by_me"]').isChecked(),true);
   assert.equal(await a.page.locator('[name="planter_name"]').inputValue(),'Aisyah Rahman','name prefilled from Google');
   await a.page.locator('[name="nickname"]').fill('Pokok Kasih');
   await a.page.getByRole('button',{name:/Save tree on device|Create tree record/}).click();

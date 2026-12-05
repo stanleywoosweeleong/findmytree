@@ -105,6 +105,8 @@ Officers attending a tree only need three things: the pin, the condition and a p
 
 ### Install as an app and updates
 
+Each open page learns which version it was opened with (a fingerprint of all saved app files) and, on every check, the latest version. Any page older than the latest shows **A new version is ready**, including a tab left open while another tab or the installed app already downloaded the update. The page footer shows the version date. The dashboard cards open the matching trees, and **Plant a tree** opens registration with *I planted this tree* ticked.
+
 The manifest `id` is the absolute path `/findmytree/static/`. Chrome resolves `id` against the site root, not the app folder, so a relative id such as `"./"` would make FindMyTree share one identity (and icon) with every other app on stanleywoosweeleong.github.io that does the same.
 
 FindMyTree is an installable Progressive Web App with its own icons (`static/icons/`). Open the [direct URL](https://stanleywoosweeleong.github.io/findmytree/static/) and choose **Install app** (Chrome/Edge/Android) or **Share → Add to Home Screen** (iPhone/iPad). It then opens full-screen and starts from the copy saved on the device, with or without a connection.

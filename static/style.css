@@ -40,3 +40,5 @@
 .check input{padding:0;flex:none}
 @media(max-width:700px){nav{flex-wrap:wrap;gap:4px}.cert-facts{grid-template-columns:1fr}}
 .review-planting input{border:1px solid #d9e1d3;border-radius:6px;padding:10px;width:100%;font-weight:400}
+
+.stat{cursor:pointer;transition:border-color .15s,box-shadow .15s}.stat:hover,.stat:focus-visible{border-color:#9fbfac;box-shadow:0 4px 14px #20594014}.district-list{display:grid;border:1px solid #e2e8df;border-radius:9px;overflow:hidden}#appVersion{color:#a8b0a2}
