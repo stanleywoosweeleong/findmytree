@@ -45,8 +45,9 @@ async function open(browser,user){
   const q=pub.page;await q.getByRole('button',{name:'Close dialog'}).click();
   assert.equal(await q.locator('.scroll-rail:visible').count(),2,'two rails on phones');
   assert.equal(await q.locator('.scroll-rail.left').evaluate(e=>getComputedStyle(e).touchAction),'pan-y');
-  const map=await q.locator('#map').boundingBox(),rail=await q.locator('.scroll-rail.right').boundingBox();
-  assert(rail.y>map.y+80&&rail.y+rail.height<map.y+map.height-15&&rail.x+rail.width===map.x+map.width,'rails clear of zoom buttons and map credits');
+  const map=await q.locator('#map').boundingBox(),left=await q.locator('.scroll-rail.left').boundingBox(),right=await q.locator('.scroll-rail.right').boundingBox();
+  assert(left.y>=map.y+80&&Math.abs(left.y+left.height-(map.y+map.height))<1,'left rail: below the zoom buttons to the bottom');
+  assert(Math.abs(right.y-map.y)<1&&right.y+right.height<=map.y+map.height-20&&Math.abs(right.x+right.width-(map.x+map.width))<1,'right rail: from the top, above the map credits');
   await q.locator('.scroll-rail.left').click();await q.waitForFunction(()=>Math.abs(document.querySelector('#list').getBoundingClientRect().top-64)<30||Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight-2);assert(await q.evaluate(()=>scrollY)>200,'page scrolled down to the list');
   console.log('PASS: growth timeline grouped by tree age, photo strip, order toggle, reminder for mappers, map scroll rails.');
  }finally{await browser.close();}

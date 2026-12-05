@@ -95,7 +95,7 @@ Anyone signed in with Google who planted a tree can claim it when registering it
 
 On phones the app uses larger text (at least 12 px, body text 14–15 px, form fields 16 px so iOS does not zoom), heavier weights and darker greys (at least 7:1 contrast on white) so it stays readable in bright sunlight. The phone overrides are generated: after changing `static/style.css`, run `python3 scripts/daylight.py` to refresh the block at the end of the file.
 
-**Scroll rails on the map (phones).** A one-finger swipe on a map pans it, which makes the page hard to scroll past the map. Two invisible 42 px strips along the map's left and right edges (below the zoom buttons, above the map credits) take vertical swipes and scroll the page instead; a tap on either jumps to the tree list. The same idea is used in the Wind Accumulation app.
+**Scroll rails on the map (phones).** A one-finger swipe on a map pans it, which makes the page hard to scroll past the map. Two invisible 42 px strips along the map's edges (the left one from below the zoom buttons to the bottom; the right one from the top to just above the map credits) take vertical swipes and scroll the page instead; a tap on either jumps to the tree list. The same idea is used in the Wind Accumulation app.
 
 ### Quick tree registration for officers
 
