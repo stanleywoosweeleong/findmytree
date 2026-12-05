@@ -83,6 +83,16 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
   assert.equal(await page.evaluate(()=>map.getZoom()),17,'opening a tree keeps the chosen zoom');
   await page.reload();await page.locator('#list .record').first().waitFor();
   assert.equal(await page.evaluate(()=>map.getZoom()),17,'zoom remembered on the next launch');
+  // A small iPhone with extra large text: nothing makes the page wider than the
+  // screen, or it slides sideways while scrolling.
+  const small=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  await small.addInitScript(()=>localStorage.setItem('findmytree-size','xl'));
+  await small.route(API+'/**',r=>{const u=new URL(r.request().url());return r.fulfill({json:u.pathname.endsWith('/ft_trees')?(u.searchParams.has('id')?tree:[tree]):[],headers:{'access-control-allow-origin':'*'}});});
+  const sp=await small.newPage();await sp.goto(URL_);await sp.locator('#list .record').first().waitFor();
+  assert.equal(await sp.evaluate(()=>innerWidth),320,'page fits a 320 px screen with extra large text');
+  await sp.locator('#list .record').first().click();await sp.locator('#modalTitle').waitFor();
+  assert.equal(await sp.evaluate(()=>[innerWidth,document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth].join()),'320,true','tree sheet fits too');
+  await small.close();
   assert.deepEqual(errors,[]);
   console.log('PASS: Help with About & feedback, four languages, dark mode and text size kept on the device, phone tabs, no double-tap zoom, remembered map zoom.');
  }finally{await browser.close();}

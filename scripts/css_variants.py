@@ -238,6 +238,8 @@ def themes(base):
             if m:
                 out.append(wrap(media, f'{scoped(sel, attr)}{{font-size:{round(float(m.group(1)) * factor * 2) / 2}px}}'))
         out.append(f'html{attr} .header-actions button{{white-space:normal}}')
+        # The phone tab bar and top bar have fixed room: their labels stay compact.
+        out.append(f'@media(max-width:700px){{html{attr} .sidebar .nav{{font-size:12.5px}}html{attr} .sidebar .nav span[id]:not(:empty){{font-size:11px}}html{attr} .account-box .staff{{font-size:14px}}html{attr} .brand span{{font-size:20px}}}}')
     return '\n'.join(out) + DARK_EXTRA
 
 
