@@ -66,6 +66,16 @@ Open the [app’s direct URL](https://stanleywoosweeleong.github.io/findmytree/s
 - Private inspection history is available offline only if previously opened on that device. Administrative approvals and report-status changes remain online-only.
 - Keep browser/site data intact until uploads finish. Browser storage can be cleared or evicted; avoid private/incognito mode, use **Export device backup**, and sync before moving devices. The browser may grant persistent storage, but it is not guaranteed. Uploads are not guaranteed while the browser is closed.
 
+### Quick tree registration for officers
+
+Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:
+
+- **Road, town, district and state** come from an OpenStreetMap street-level lookup of the pin. Without a connection, they are copied from the nearest registered tree (district/town within 1 km, road within 100 m). Values the officer types are never overwritten.
+- **Council** is chosen automatically when the officer belongs to one council; otherwise from registered trees within 2 km, or the council they used last.
+- **Landmark** is optional (saved as "Not recorded"); a missing town uses the district.
+- If the district cannot be worked out, saving opens the details and asks for it.
+- In **Report inbox**, **Register this tree** on an unlinked report copies its pin, road, landmark and district and sets the condition to *Needs attention*. The public report's photo is not copied, because tree records are public and report photos are staff-only. The report is not yet linked to the new tree automatically.
+
 ### Install as an app and updates
 
 FindMyTree is an installable Progressive Web App with its own icons (`static/icons/`). Open the [direct URL](https://stanleywoosweeleong.github.io/findmytree/static/) and choose **Install app** (Chrome/Edge/Android) or **Share → Add to Home Screen** (iPhone/iPad). It then opens full-screen and starts from the copy saved on the device, with or without a connection.
@@ -91,6 +101,7 @@ python -m http.server 3001
 # In another terminal:
 node tests/browser/offline.cjs
 node tests/browser/update.cjs
+node tests/browser/quick-register.cjs
 ```
 
 The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. `update.cjs` checks the self-updating service worker: update notice after a deploy, Refresh, dismissal, old-cache clean-up and loading offline or during a server error. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.

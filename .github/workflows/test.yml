@@ -23,3 +23,4 @@ jobs:
           node tests/browser/offline.cjs
           node tests/browser/location.cjs
           node tests/browser/update.cjs
+          node tests/browser/quick-register.cjs

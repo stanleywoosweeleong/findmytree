@@ -34,7 +34,9 @@ async function until(fn){const deadline=Date.now()+60000;while(Date.now()<deadli
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  offline=true;await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Register a tree',exact:false}).click();
- for(const [name,value]of Object.entries({lat:'3.14',lng:'101.69',road:'Offline road',landmark:'Entrance',district:'Petaling',town:'Test town',species:'Rain tree'}))await page.locator(`[name="${name}"]`).fill(value);
+ await page.locator('#moreDetails summary').click();
+ for(const [name,value]of Object.entries({lat:'3.14',lng:'101.69',road:'Offline road',landmark:'Entrance',town:'Test town',species:'Rain tree'}))await page.locator(`#entryForm [name="${name}"]`).fill(value);
+ await page.locator('#reportState').selectOption('Selangor');await page.locator('#reportDistrict').selectOption('Petaling');
  await page.locator('[name="authority_id"]').selectOption(authority);
  const jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=2;return c.toDataURL('image/jpeg').split(',')[1];});
  await page.locator('[name="image"]').setInputFiles({name:'tree.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')});
