@@ -91,6 +91,10 @@ Anyone signed in with Google who planted a tree can claim it when registering it
 - Every tree's page has a **Growth timeline**: planting, registration and each observation, grouped by the tree's age (*Year 1* is the first twelve months after planting; without a planting date, by calendar year). It shows the age at each check, a strip of photos to compare growth over the years, and, for people who can add observations, a reminder when the tree has not been checked for over a year. *Newest first / Oldest first* switches the order (remembered on that device).
 - No QR tags (they cost money and damage growing trunks) and no CO₂ estimates (no agreed per-species method yet).
 
+### Reading outdoors on phones
+
+On phones the app uses larger text (at least 12 px, body text 14–15 px, form fields 16 px so iOS does not zoom), heavier weights and darker greys (at least 7:1 contrast on white) so it stays readable in bright sunlight. The phone overrides are generated: after changing `static/style.css`, run `python3 scripts/daylight.py` to refresh the block at the end of the file.
+
 ### Quick tree registration for officers
 
 Officers attending a tree only need three things: the pin, the condition and a photo. **Register a tree** starts GPS straight away and fills in everything else, which stays editable under **Address & more details**:
