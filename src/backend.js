@@ -1,18 +1,21 @@
+import { installOffline } from './offline.js';
 import { createClient } from '@supabase/supabase-js';
 const config=window.FINDMYTREE_CONFIG||{};
 window.cloudEnabled=Boolean(config.supabaseUrl && config.publishableKey);
 if(window.cloudEnabled){
-  const client=createClient(config.supabaseUrl,config.publishableKey);
+  const client=createClient(config.supabaseUrl,config.publishableKey,{global:{fetch:(url,options={})=>fetch(url,{...options,signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000)})},auth:{autoRefreshToken:navigator.onLine}});
   const unwrap=({data,error})=>{if(error)throw Error(error.message);return data;};
   let authorities=[],memberships=[],session=null,isAdmin=false;
-  const treeColumns='id,authority_id,created,lat,lng,condition,data';
+  const treeColumns='id,authority_id,created,lat,lng,condition,condition_recorded_at,data';
   const flatten=row=>({species:'',state:'',district:'',town:'',road:'',landmark:'',...row.data,...Object.fromEntries(Object.entries(row).filter(([k])=>k!=='data')),authority:authorities.find(a=>a.id===row.authority_id)?.name||''});
   async function all(table){let result=[];for(let from=0;;from+=200){const batch=unwrap(await client.from(table).select(table==='ft_trees'?treeColumns:'*').order('id').range(from,from+199));result.push(...batch);if(batch.length<200)return result;}}
   async function identity(){const {data,error}=await client.auth.getSession();if(error)throw error;session=data.session;memberships=session?unwrap(await client.from('ft_memberships').select('authority_id').eq('user_id',session.user.id)):[];isAdmin=session?Boolean(unwrap(await client.from('ft_admins').select('user_id').eq('user_id',session.user.id)).length):false;return Boolean(session && (memberships.length||isAdmin));}
   window.cloudAuth={
+    exportProfile(){return {userId:session?.user.id,email:session?.user.email,authorities,memberships,isAdmin};},
+    restoreProfile(p){session=p.userId?{user:{id:p.userId,email:p.email}}:null;authorities=p.authorities||[];memberships=p.memberships||[];isAdmin=p.isAdmin||false;},
     async init(){authorities=await all('ft_authorities');return identity();},
     async login(){const response=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});if(!response.ok)throw Error('Unable to check sign-in service. Please try again.');if(!(await response.json()).external?.google)throw Error('Google sign-in is awaiting administrator configuration. Please contact the FindMyTree administrator.');unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}}));},
-    status(){return {signedIn:Boolean(session),isAdmin,email:session?.user.email};},
+    status(){return {signedIn:Boolean(session),isAdmin,email:session?.user.email,userId:session?.user.id};},
     async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
     async requestAccess(requested_authority){unwrap(await client.from('ft_access_requests').insert({requested_authority}));},
     async review(userId,approve,authorityId){unwrap(await client.rpc('ft_review_access',{p_user_id:userId,p_approve:approve,p_authority_id:authorityId||null}));await identity();},
@@ -40,4 +43,5 @@ if(window.cloudEnabled){
     if(path==='report-status'){const result=unwrap(await client.from('ft_reports').update({status:data.status}).eq('id',data.id).select('id').single());return result;}
     throw Error('Unsupported operation.');
   };
+  installOffline(client);
 }

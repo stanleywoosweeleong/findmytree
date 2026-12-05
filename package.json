@@ -6,7 +6,7 @@
     "test": "tests"
   },
   "scripts": {
-    "build": "esbuild src/backend.js --bundle --minify --outfile=static/backend.js",
+    "build": "esbuild src/backend.js --bundle --minify --outfile=static/backend.js && node scripts/build-sw.cjs",
     "test": "node --check static/app.js && node --check static/storage.js && python -m unittest discover -s tests -v"
   },
   "repository": {
@@ -22,10 +22,12 @@
   },
   "homepage": "https://github.com/stanleywoosweeleong/findmytree#readme",
   "dependencies": {
-    "@supabase/supabase-js": "2.89.0"
+    "@supabase/supabase-js": "2.89.0",
+    "leaflet": "1.9.4"
   },
   "devDependencies": {
-    "esbuild": "0.27.2"
+    "esbuild": "0.27.2",
+    "playwright": "1.62.1"
   },
   "private": true
 }

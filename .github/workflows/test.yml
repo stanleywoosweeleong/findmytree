@@ -15,5 +15,9 @@ jobs:
       - run: node --check static/app.js
       - run: npm ci
       - run: npm run build
-      - run: git diff --exit-code -- static/backend.js
+      - run: git diff --exit-code -- static/backend.js static/sw.js
       - run: sh tests/backend/run.sh
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python -m http.server 3001 &
+          node tests/browser/offline.cjs

@@ -43,7 +43,7 @@ This is a working pilot, not a public production deployment. Staff share one acc
 
 Before public rollout: add named staff accounts, authority-scoped permissions, audit logs, rate limits/spam controls, request timeouts and a production reverse proxy with HTTPS; establish photo retention/privacy practices and backups. The Python standard-library HTTP server is intended for the pilot, not internet production hosting. Large inventories will require pagination, separate photo storage and spatial indexes.
 
-Address suggestions/reverse geocoding, official boundary-based routing, officer assignments, email alerts, report-to-tree relinking, public status lookup, offline sync and multi-sample GPS capture are not yet implemented. Administrative names are entered by staff, not verified against official boundaries. Unidentified public reports go to the shared inbox for review. A browser GPS accuracy estimate does not guarantee trunk-level accuracy. A replacement tree should be registered separately from a dead/removed tree.
+Address suggestions/reverse geocoding, official boundary-based routing, officer assignments, email alerts, report-to-tree relinking, public status lookup and multi-sample GPS capture are not yet implemented. Administrative names are entered by staff, not verified against official boundaries. Unidentified public reports go to the shared inbox for review. A browser GPS accuracy estimate does not guarantee trunk-level accuracy. A replacement tree should be registered separately from a dead/removed tree.
 
 ## Verification
 
@@ -53,3 +53,37 @@ node --check static/app.js
 ```
 
 API tests use a temporary database and verify authorization, registration, persistent inspection history, unregistered public reporting, report triage and invalid inputs.
+
+## Offline field recording
+
+Open the [app’s direct URL](https://stanleywoosweeleong.github.io/findmytree/static/) while connected, sign in, and wait for **Ready for offline recording**. The authority directory and loaded inventory are cached. Bookmark this direct URL or add it to your home screen; the repository/root redirect itself is not available offline.
+
+- Save tree registrations, inspections and public reports, including compressed photos, with no connection. Each submission is committed to IndexedDB before any upload is attempted.
+- The **Sync status** panel distinguishes waiting, needs attention and synced records. **Sync now** retries uploads; reconnecting and keeping the app open also resumes the queue automatically.
+- Reopening the prepared app offline restores the saved work. Uploading staff records requires the original Google account and current council permission. Expired sessions may require another online sign-in. Other accounts cannot see or upload those queued records through the app.
+- Retries use stable UUIDs. A lost response does not duplicate the tree, report or inspection. Tree registrations upload before their dependent inspections; older inspection observations are retained without replacing a newer condition.
+- Maps, navigation and new sign-ins need connectivity. Map tiles are **not** downloaded for offline use. You can record GPS or enter coordinates and landmarks without a basemap; phone GPS still needs location permission.
+- Private inspection history is available offline only if previously opened on that device. Administrative approvals and report-status changes remain online-only.
+- Keep browser/site data intact until uploads finish. Browser storage can be cleared or evicted; avoid private/incognito mode, use **Export device backup**, and sync before moving devices. The browser may grant persistent storage, but it is not guaranteed. Uploads are not guaranteed while the browser is closed.
+
+### Five-minute council demonstration
+
+1. Sign in online, select your council and wait for the offline-ready message.
+2. Turn off Wi-Fi/mobile data (or use the browser’s Offline network mode).
+3. Register a clearly labelled demonstration tree with a photo. Confirm **Waiting to upload**.
+4. Close/reopen the prepared app or reload it while offline; the tree remains visible. Add an inspection.
+5. Restore connectivity and press **Sync now**. Both records should become **Synced**. Refresh a second device to see the shared tree.
+
+Use an agreed demonstration location and label the record as a demonstration so it is not mistaken for a real survey.
+
+### Offline verification
+
+```sh
+npm ci
+npx playwright install chromium
+python -m http.server 3001
+# In another terminal:
+node tests/browser/offline.cjs
+```
+
+The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.

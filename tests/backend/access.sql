@@ -73,3 +73,26 @@ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data) values
  ('60000000-0000-0000-0000-000000000002','wrong-provider@example.test',now(),'{"provider":"email"}');
 do $$ begin if exists(select 1 from public.ft_admins where user_id in ('60000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000002')) then raise exception 'Unverified administrator bootstrap allowed'; end if; end $$;
 rollback;
+-- Repeated uploads must create exactly one row and preserve newer conditions.
+begin;
+insert into auth.users(id) values ('80000000-0000-0000-0000-000000000001');
+insert into public.ft_authorities(id,name) values ('80000000-0000-0000-0000-000000000002','Offline test council');
+insert into public.ft_memberships values ('80000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000002');
+set local role authenticated;
+set local request.jwt.claim.sub='80000000-0000-0000-0000-000000000001';
+select public.ft_sync_record('80000000-0000-0000-0000-000000000003','trees','{"authority_id":"80000000-0000-0000-0000-000000000002","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"Gate","district":"A","town":"A"}',now()-interval '2 days');
+select public.ft_sync_record('80000000-0000-0000-0000-000000000003','trees','{"authority_id":"80000000-0000-0000-0000-000000000002","lat":"3","lng":"101","condition":"Healthy","road":"A","landmark":"Gate","district":"A","town":"A"}',now()-interval '2 days');
+select public.ft_sync_record('80000000-0000-0000-0000-000000000004','inspections','{"tree_id":"80000000-0000-0000-0000-000000000003","condition":"Needs attention","notes":"New observation"}',now());
+select public.ft_sync_record('80000000-0000-0000-0000-000000000005','inspections','{"tree_id":"80000000-0000-0000-0000-000000000003","condition":"Healthy","notes":"Older offline observation"}',now()-interval '1 day');
+select public.ft_sync_record('80000000-0000-0000-0000-000000000005','inspections','{"tree_id":"80000000-0000-0000-0000-000000000003","condition":"Healthy","notes":"Older offline observation"}',now()-interval '1 day');
+do $$ begin
+ if (select count(*) from public.ft_trees)<>1 then raise exception 'Duplicate tree'; end if;
+ if (select count(*) from public.ft_inspections)<>2 then raise exception 'Duplicate inspection'; end if;
+ if (select condition from public.ft_trees limit 1)<>'Needs attention' then raise exception 'Old observation overwrote newer condition'; end if;
+end $$;
+set local role anon;
+select public.ft_sync_record('80000000-0000-0000-0000-000000000006','reports','{"authority_id":"80000000-0000-0000-0000-000000000002","lat":"3","lng":"101","road":"A","landmark":"Gate","problem":"Branch","description":"Broken"}',now());
+select public.ft_sync_record('80000000-0000-0000-0000-000000000006','reports','{"authority_id":"80000000-0000-0000-0000-000000000002","lat":"3","lng":"101","road":"A","landmark":"Gate","problem":"Branch","description":"Broken"}',now());
+reset role;
+do $$ begin if (select count(*) from public.ft_reports)<>1 then raise exception 'Duplicate report'; end if; end $$;
+rollback;
