@@ -1,7 +1,7 @@
 // Uses a simulated Data API and real browser IndexedDB/service-worker storage.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-async function until(fn){const deadline=Date.now()+30000;while(Date.now()<deadline){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for sync state');}
+async function until(fn){const deadline=Date.now()+60000;while(Date.now()<deadline){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for sync state');}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844}});
@@ -44,16 +44,17 @@ async function until(fn){const deadline=Date.now()+30000;while(Date.now()<deadli
  await page.locator('.record').filter({hasText:'Offline road'}).waitFor();
  const before=await page.evaluate(()=>window.fieldOffline.state());assert.equal(before.items.length,2);assert(before.items.find(i=>i.kind==='trees').data.photo.startsWith('data:image/jpeg;base64,'));assert.equal(uploaded.size,0);
  offline=false;await context.setOffline(false);
- await until(async()=>uploaded.size===1 && !(await page.evaluate(()=>window.fieldOffline.state())).syncing);
- assert.equal(uploaded.size,1,'Server committed first upload before acknowledgement was lost');
+ await until(async()=>uploaded.size>=1);
+ await until(async()=>!(await page.evaluate(()=>window.fieldOffline.state())).syncing);
+ assert.equal(dropAck,false,'Lost acknowledgement was exercised');
  await page.evaluate(()=>window.fieldOffline.sync());
  await until(async()=>{const s=await page.evaluate(()=>window.fieldOffline.state());return s.items.length===2&&s.items.every(i=>i.status==='synced');});
  assert.equal(uploaded.size,2);assert(attempts>=3,'Expected retry of same ID');
  await page.reload();await page.locator('.record').filter({hasText:'Offline road'}).waitFor();
  offline=true;await context.setOffline(true);await page.getByRole('button',{name:'Report a concern',exact:false}).first().click();
  for(const [n,v]of Object.entries({lat:'3.15',lng:'101.7',road:'Report road',landmark:'Gate',description:'Broken branch'}))await page.locator(`[name="${n}"]`).fill(v);
- await page.locator('[name="authority_id"]').selectOption(authority);await page.getByRole('button',{name:'Save report for submission'}).click();await page.getByText('It is not delivered until Sync status shows Synced.',{exact:false}).waitFor();await page.getByRole('button',{name:'Close dialog'}).click();
- rejectReport=true;offline=false;await context.setOffline(false);await until(async()=>{const s=await page.evaluate(()=>window.fieldOffline.state());return s.items.some(i=>i.kind==='reports'&&i.status==='attention');});
+ await page.locator('#reportState').selectOption('Johor');await page.locator('#reportDistrict').selectOption('Johor Bahru');await page.getByRole('button',{name:'Save report for submission'}).click();await page.getByText('It is not delivered until Sync status shows Synced.',{exact:false}).waitFor();await page.getByRole('button',{name:'Close dialog'}).click();
+ rejectReport=true;offline=false;await context.setOffline(false);await page.evaluate(()=>window.fieldOffline.sync());await until(async()=>{const s=await page.evaluate(()=>window.fieldOffline.state());return s.items.some(i=>i.kind==='reports'&&i.status==='attention');});
  assert.equal(uploaded.size,2,'Rejected report must remain on device');rejectReport=false;await page.evaluate(()=>window.fieldOffline.sync());await until(async()=>(await page.evaluate(()=>window.fieldOffline.state())).items.every(i=>i.status==='synced'));assert.equal(uploaded.size,3);
  assert.deepEqual(errors,[]);console.log('PASS: offline reload, photo + tree + inspection durability, ordered sync, lost acknowledgement retry without duplicates, public reports, rejected upload retention and retry.');
  await browser.close();

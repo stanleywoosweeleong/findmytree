@@ -21,3 +21,4 @@ jobs:
       - run: |
           python -m http.server 3001 &
           node tests/browser/offline.cjs
+          node tests/browser/location.cjs

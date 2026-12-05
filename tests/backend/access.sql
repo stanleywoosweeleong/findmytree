@@ -96,3 +96,24 @@ select public.ft_sync_record('80000000-0000-0000-0000-000000000006','reports','{
 reset role;
 do $$ begin if (select count(*) from public.ft_reports)<>1 then raise exception 'Duplicate report'; end if; end $$;
 rollback;
+-- Public and registered reporters may report any district without council knowledge.
+begin;
+insert into auth.users(id) values ('91000000-0000-0000-0000-000000000001'),('91000000-0000-0000-0000-000000000002'),('91000000-0000-0000-0000-000000000003');
+insert into public.ft_authorities(id,name) values ('92000000-0000-0000-0000-000000000001','District council A'),('92000000-0000-0000-0000-000000000002','District council B');
+insert into public.ft_memberships values ('91000000-0000-0000-0000-000000000001','92000000-0000-0000-0000-000000000001'),('91000000-0000-0000-0000-000000000002','92000000-0000-0000-0000-000000000002');
+insert into public.ft_admins values ('91000000-0000-0000-0000-000000000003');
+set local role anon;
+select public.ft_sync_record('93000000-0000-0000-0000-000000000001','reports','{"lat":"3","lng":"101","road":"Road","landmark":"Gate","problem":"Branch","description":"Broken","state":"Johor","district":"Johor Bahru"}',now());
+set local role authenticated;
+set local request.jwt.claim.sub='91000000-0000-0000-0000-000000000001';
+select public.ft_sync_record('93000000-0000-0000-0000-000000000002','reports','{"lat":"3","lng":"101","road":"Road","landmark":"Gate","problem":"Branch","description":"Broken","state":"","district":""}',now());
+do $$ begin
+ if (select count(*) from public.ft_reports)<>0 then raise exception 'Staff can read unassigned reports'; end if;
+ begin perform public.ft_assign_report('93000000-0000-0000-0000-000000000001','92000000-0000-0000-0000-000000000002'); raise exception 'Ordinary staff assigned a report'; exception when raise_exception then if sqlerrm<>'Administrator access required' then raise; end if; end;
+end $$;
+set local request.jwt.claim.sub='91000000-0000-0000-0000-000000000003';
+do $$ begin if (select count(*) from public.ft_reports where authority_id is null)<>2 then raise exception 'District reports not in admin triage'; end if; end $$;
+select public.ft_assign_report('93000000-0000-0000-0000-000000000001','92000000-0000-0000-0000-000000000002');
+set local request.jwt.claim.sub='91000000-0000-0000-0000-000000000002';
+do $$ begin if (select count(*) from public.ft_reports)<>1 then raise exception 'Assigned council cannot read report'; end if; end $$;
+rollback;

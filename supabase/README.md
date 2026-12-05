@@ -6,7 +6,7 @@ The GitHub Pages UI uses Supabase Auth and Postgres directly with a public publi
 
 The FindMyTree project is `lykqikjuzzlghjwdolpo` in Singapore. All migrations are applied. Public connection settings are in `static/config.js`. The private bootstrap allowlist contains the owner-provided Gmail address, configured directly in the database rather than published in source.
 
-## Enable Google login (remaining deployment step)
+## Google login configuration
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Configure branding/audience with basic `openid`, email and profile scopes only.
 2. Authorized JavaScript origin: `https://stanleywoosweeleong.github.io`.
@@ -32,7 +32,7 @@ For another deployment, apply all migration files in order, configure an owner e
 
 - Anyone: read authority names and public tree records; submit a report to a chosen authority. No report-list or inspection-note access.
 - Assigned staff: register trees, inspect trees and triage reports in their assigned authorities. Memberships cannot be edited by app users.
-- Reports concerning registered trees must match the tree's authority (composite foreign key). Reports about unregistered trees require an authority selection. These selections are not verified geographic boundaries.
+- Reports concerning registered trees must match the tree's authority (composite foreign key). Reports about unregistered trees accept a district or Not sure and wait for administrator assignment. District selections are not verified geographic boundaries.
 - Inspections are immutable through the client API. The inspection RPC updates the current tree condition and adds history atomically under invoker rights/RLS.
 - Only condition and report status are client-updateable; authority, authorship, location and timestamps cannot be reassigned through updates.
 - Public records exclude staff user IDs. Inspection authorship is visible only to assigned staff.
@@ -54,3 +54,7 @@ Local browser records remain on their original devices. They are not automatical
 The outbox and photos stay in browser IndexedDB until uploaded, and synced receipts remain available on that device. Staff queues are bound to the original user ID in the application; this is not encryption against someone with physical access to browser storage. Sign out on shared devices and do not clear unsynced data. The public inventory is cached; private report/inspection caches are namespaced by user ID. Offline permissions are only a capture convenience and never bypass server-side authorization when syncing.
 
 Security review: no database-policy findings were reported for the offline migration. Supabase reports the existing Auth setting [Leaked Password Protection Disabled](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection). The app uses Google login; disable unused email/password authentication or enable that protection before offering password login.
+
+## District reporting and triage
+
+The district-reporting migration allows a null report authority. A security-invoker trigger derives the authority for linked trees and places new district-based unlinked reports in central triage. Anonymous reporters cannot read that queue. Administrators have explicit read/update policies and may use `ft_assign_report`; the trigger rejects authority changes by ordinary staff. No reporter's home council or membership is used to decide whether they can submit a report. Older clients' council-selected reports remain supported, including queued offline records.

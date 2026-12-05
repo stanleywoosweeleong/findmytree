@@ -4,7 +4,7 @@
 
 GitHub Pages publishes `main` from the repository root. The root `index.html` opens `static/index.html`; relative assets work under `/findmytree/`. Pushes to `main` trigger GitHub’s built-in Pages publishing.
 
-**GitHub Pages now connects to the shared Supabase backend.** Tree records persist across devices; staff use Google sign-in followed by administrator-approved authority memberships. Reports are stored in the selected authority’s private inbox. Google OAuth credentials still need configuration before sign-in works; see the backend setup guide. The first administrator then adds councils and approves staff. Email alerts and automatic geographic routing are not enabled.
+**GitHub Pages now connects to the shared Supabase backend.** Tree records persist across devices; staff use Google sign-in followed by administrator-approved authority memberships. Reports linked to known trees reach their council; unassigned reports go to administrator triage. Google sign-in is configured. Administrators add councils and approve staff. Email alerts and automatic geographic routing are not enabled.
 
 The original browser-local pilot remains available only when Supabase connection settings are absent. Its records are not uploaded automatically. If old local records exist, use **Export previous local records** to preserve them. The Python server remains a separate optional backend for development.
 
@@ -87,3 +87,13 @@ node tests/browser/offline.cjs
 ```
 
 The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.
+
+## Reporting anywhere and finding your location
+
+Public reports require no sign-in, staff approval or knowledge of the responsible council. Staff can also report outside their assigned councils. Select the report's state and district, or leave **Not sure**; the GPS/map pin, road and landmark remain the location evidence. Staff access requests separately ask for a full name and employing council/organisation.
+
+**Use my location** on Tree explorer requests browser location permission, centres the map and shows the phone's accuracy radius. It then requests an editable district suggestion from OpenStreetMap's Nominatim reverse-geocoding service. This sends the selected coordinates to that service only after a location action; no continuous tracking is used. Lookups are serialised, spaced by at least 1.1 seconds per browser, and cached. The endpoint can be replaced via `reverseGeocodeUrl` in `static/config.js`; use a suitable provider/proxy for wider council rollout and comply with the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/). This pilot does not download district boundary polygons and cannot guarantee a district from GPS alone.
+
+The bundled 166 state/district entries come from [DOSM's district population dataset](https://storage.dosm.gov.my/population/population_district.csv), retrieved 5 December 2026. They are available offline and are not council boundaries.
+
+Reports linked to a registered tree automatically use that tree's authority. Unregistered/unknown-district reports go to an administrator's report inbox without a council assignment. The administrator opens the report and selects **Assign responsible council**. No district-to-council mappings are guessed; staff can read and act on assigned reports for their approved councils. Administrators can view all reports for routing.
