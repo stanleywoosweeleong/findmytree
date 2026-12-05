@@ -11,12 +11,12 @@ window.treeLocation=(()=>{
   lastRequest=Date.now();
   inFlight=(async()=>{
    const base=window.FINDMYTREE_CONFIG?.reverseGeocodeUrl||'https://nominatim.openstreetmap.org/reverse';
-   const url=new URL(base);Object.entries({format:'jsonv2',lat,lng,zoom:14,addressdetails:1,'accept-language':'en'}).forEach(([k,v])=>url.searchParams.set(k,v));
+   const url=new URL(base);Object.entries({format:'jsonv2',lat,lon:lng,zoom:10,addressdetails:1,'accept-language':'en'}).forEach(([k,v])=>url.searchParams.set(k,v));
    const response=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error('District lookup unavailable');const data=await response.json(),a=data.address||{};
    const state=Object.keys(directory).find(s=>normal(s)===normal(a.state)||normal(s)===normal(a.city)&&s.startsWith('W.P.'))||'';
-   const candidates=[a.county,a.state_district];
+   const candidates=[a.district,a.county,a.state_district];
    const district=(directory[state]||[]).find(d=>candidates.some(c=>normal(c)===normal(d)))||((state.startsWith('W.P.')&&directory[state]?.length===1)?directory[state][0]:'');
-   const place={state,district,road:a.road||a.pedestrian||'',locality:a.suburb||a.town||a.city||'',label:[district||a.county||a.state_district||a.city,state||a.state].filter(Boolean).join(', ')};
+   const place={state,district,road:a.road||a.pedestrian||'',locality:a.suburb||a.town||a.city||'',label:[district||a.district||a.county||a.state_district||a.city,state||a.state].filter(Boolean).join(', ')};
    try{localStorage.setItem(key,JSON.stringify({saved:Date.now(),place}));}catch{}return place;
   })();
   try{return await inFlight;}catch{return null;}finally{inFlight=null;}
