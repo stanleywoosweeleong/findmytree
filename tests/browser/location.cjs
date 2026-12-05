@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  let lookups=0,submission;
  await context.route('https://lykqikjuzzlghjwdolpo.supabase.co/**',r=>{if(r.request().url().includes('ft_sync_record')){submission=r.request().postDataJSON();return r.fulfill({json:submission.p_id});}return r.fulfill({json:[]});});
  await context.route('https://nominatim.openstreetmap.org/**',r=>{const url=new URL(r.request().url());assert.equal(url.searchParams.get('lon'),'101.5183');assert.equal(url.searchParams.get('zoom'),'18');lookups++;return r.fulfill({json:{address:{state:'Selangor',district:'Petaling',road:'Test road'}}});});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(process.env.TEST_URL||'http://localhost:3001/static/');await page.getByText('Ready for offline recording.',{exact:false}).waitFor();assert.equal(lookups,0);
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(process.env.TEST_URL||'http://localhost:3001/static/');await page.getByText('Ready for offline recording.',{exact:false}).waitFor({state:'attached'});assert.equal(lookups,0);
  await page.locator('#explorerLocate').click();await page.locator('#explorerLocationStatus').filter({hasText:'Suggested district: Petaling, Selangor'}).waitFor();assert.equal(lookups,1);
  await page.getByRole('button',{name:'Report a concern',exact:false}).first().click();await page.locator('#reportDistrict').selectOption('Petaling');await page.waitForFunction(()=>document.querySelector('#reportState').value==='Selangor');
  assert.equal(await page.locator('[name="authority_id"]').count(),0,'Public reporting must not require a council');

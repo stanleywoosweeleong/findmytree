@@ -42,3 +42,62 @@
 .review-planting input{border:1px solid #d9e1d3;border-radius:6px;padding:10px;width:100%;font-weight:400}
 
 .stat{cursor:pointer;transition:border-color .15s,box-shadow .15s}.stat:hover,.stat:focus-visible{border-color:#9fbfac;box-shadow:0 4px 14px #20594014}.district-list{display:grid;border:1px solid #e2e8df;border-radius:9px;overflow:hidden}#appVersion{color:#a8b0a2}
+
+/* Navigation labels: full on desktop, short in the phone tab bar. */
+.nav i{font-style:normal;display:inline-block;width:1.4em}.nav .short{display:none}
+.header-actions i{font-style:normal}
+.sync-bar #syncRefresh{display:none;padding-inline:12px;font-size:16px}
+
+/* Phone layout: a slim top bar, a bottom tab bar, and content first. */
+@media(max-width:700px){
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+ .sidebar{position:sticky;top:0;z-index:900;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top));background:#fff;border-bottom:1px solid #e0e5da;overflow:visible}
+ .brand{font-size:22px;gap:6px}.brand span{font-size:19px}.brand small{display:none}
+ .account-box{margin:0;padding:0;background:none;border:0;display:flex;align-items:center;gap:8px;min-width:0}
+ .account-box #accountHint{display:none}
+ .account-box>span{font-size:11px;color:#5a7157;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .account-box .staff{min-height:36px;min-width:0;width:auto;padding:7px 12px;font-size:13px;white-space:nowrap}
+ .sidebar nav{position:fixed;left:0;right:0;bottom:0;z-index:950;display:flex;flex-wrap:nowrap;gap:0;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6da;box-shadow:0 -4px 18px #1a3a2c12}
+ .sidebar .nav{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;padding:6px 2px;min-height:52px;border-radius:10px;font-size:11px;text-align:center}
+ .sidebar .nav[hidden]{display:none}
+ .nav i{width:auto;font-size:19px;line-height:1}
+ .nav .long{display:none}.nav .short{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+ .nav span[id]:not(:empty){position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#c0563f;color:#fff;font-size:10px;font-weight:700;line-height:17px}
+ main{padding:14px 14px 20px}
+ .explorer{scroll-margin-top:64px}
+ /* Status strip instead of two large panels. */
+ .cloud-notice{display:none}
+ .sync-bar{flex-wrap:nowrap;gap:8px;padding:8px 8px 8px 12px;margin-bottom:12px;border-radius:9px}
+ .sync-bar>div{flex:1 1 auto;min-width:0;flex-basis:auto}
+ .sync-bar strong{font-size:12px;font-weight:600;line-height:1.35}
+ .sync-bar:not(.needs-note) small{display:none}
+ .sync-bar.needs-note{flex-wrap:wrap}.sync-bar.needs-note>div{flex-basis:100%}
+ .sync-bar.offline{background:#fff8e6;border-color:#ead8a3}
+ .sync-bar button{flex:0 0 auto;min-height:36px;padding:6px 11px;font-size:12px}
+ .sync-bar:not(.waiting) #syncNow{display:none}
+ .sync-bar #syncRefresh{display:block}
+ /* Smaller heading; actions as one row of equal buttons. */
+ header{margin-bottom:14px;gap:10px}
+ header .eyebrow,#subheading{display:none}
+ h1{font-size:22px;margin:0}
+ .header-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;width:100%}
+ .header-actions button[hidden]{display:none}
+ .header-actions button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px;min-height:58px;font-size:12px;line-height:1.2}
+ .header-actions i{font-size:17px}
+ .stats{gap:8px;margin-bottom:16px}
+ .stats article{padding:10px 12px}
+ .stats strong{font-size:24px;margin:4px 0}
+ .stats small:not(#totalNote){display:none}
+ .explorer-location{padding:10px 12px;gap:8px}
+ #map{height:300px}
+ .record-list{max-height:none}
+ /* Dialogs become sheets that rise from the bottom. */
+ dialog{width:100%;max-width:none;margin:auto 0 0;max-height:92dvh;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+ .dialog-head{position:sticky;top:-18px;z-index:5;background:#fff;margin:-18px -16px 14px;padding:14px 16px 10px}
+ .dialog-head h2{font-size:20px}
+ .dialog-head button{width:40px;height:40px;flex-shrink:0}
+ .form-actions{display:grid;grid-template-columns:1fr;gap:8px}
+ .form-actions>*{width:100%;min-height:44px}
+ #toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);width:max-content}
+ .update-toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}

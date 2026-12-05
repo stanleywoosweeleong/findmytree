@@ -23,7 +23,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await context.route('https://nominatim.openstreetmap.org/**',route=>lookupDown?route.abort('internetdisconnected'):route.fulfill({json:{address:{road:'Persiaran Sultan',quarter:'Section 14',city:'Shah Alam',district:'Petaling',state:'Selangor'}}}));
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.TEST_URL||'http://localhost:3001/static/');
- await page.getByText('Ready for offline recording.',{exact:false}).waitFor();
+ await page.getByText('Ready for offline recording.',{exact:false}).waitFor({state:'attached'});
  const jpeg=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=2;return c.toDataURL('image/jpeg').split(',')[1];});
  const photo={name:'tree.jpg',mimeType:'image/jpeg',buffer:Buffer.from(jpeg,'base64')};
 

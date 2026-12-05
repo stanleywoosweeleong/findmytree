@@ -29,7 +29,7 @@ async function until(fn){const deadline=Date.now()+60000;while(Date.now()<deadli
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(process.env.TEST_URL||'http://localhost:3001/static/');
- await page.getByText('Ready for offline recording.',{exact:false}).waitFor();
+ await page.getByText('Ready for offline recording.',{exact:false}).waitFor({state:'attached'});
  await page.evaluate(()=>navigator.serviceWorker.ready);
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  offline=true;await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
