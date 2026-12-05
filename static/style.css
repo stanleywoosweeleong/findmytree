@@ -202,6 +202,8 @@ html{touch-action:manipulation}
  body{overflow-x:hidden}
  @supports(overflow:clip){body{overflow-x:clip}}
  dialog{overflow-x:hidden;overscroll-behavior:contain}
+ .locate-row #gps{flex:none}
+ .locate-row .hint{flex-basis:100%;min-width:0}
  .account-box{flex:0 1 auto}
  .account-box .staff{max-width:100%}
  .sidebar .nav>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
