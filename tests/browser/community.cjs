@@ -20,6 +20,7 @@ async function open(browser,{user,member=false,admin=false,geo}={}){
   else if(p.endsWith('/ft_trees')){data=[communityTree,councilTree,otherStateTree];if(url.searchParams.has('id'))data=data.find(t=>'eq.'+t.id===url.searchParams.get('id'));}
   else if(p.endsWith('/rpc/ft_tree_reports'))data=[{id:'r1',created:'2026-12-03T00:00:00Z',status:'New',problem:'Leaning tree',council:null}];
   else if(p.endsWith('/ft_feedback')){calls.push(['ft_feedback',req.postDataJSON()]);data=null;}
+  else if(p.endsWith('/rpc/ft_set_tree_hidden')){const b=req.postDataJSON();calls.push(['ft_set_tree_hidden',b]);communityTree.hidden=b.p_hidden;data=b.p_tree_id;}
   else if(p.includes('/rpc/')){calls.push([p.split('/').pop(),req.postDataJSON()]);data=req.postDataJSON().p_id||null;}
   return route.fulfill({status:200,json:data,headers:{'access-control-allow-origin':'*'}});
  });
@@ -86,6 +87,12 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   await a.page.getByRole('button',{name:'Hide this record'}).click();
   for(let i=0;i<50&&!a.calls.some(x=>x[0]==='ft_set_tree_hidden');i++)await a.page.waitForTimeout(100);
   assert.deepEqual(a.calls.find(x=>x[0]==='ft_set_tree_hidden')[1],{p_tree_id:communityTree.id,p_hidden:true});
+  // The dashboard counts only trees the public can see; un-hiding counts it again.
+  await a.page.locator('#totalNote').filter({hasText:'+1 hidden'}).waitFor();
+  assert.equal(await a.page.locator('#total').innerText(),'2');
+  await a.page.getByRole('button',{name:'Show this record again'}).click();
+  await a.page.locator('#totalNote').filter({hasText:'Building the inventory'}).waitFor();
+  assert.equal(await a.page.locator('#total').innerText(),'3');
   assert.deepEqual(a.errors,[]);await a.context.close();
 
   // Reporters are told plainly who handles their report.
