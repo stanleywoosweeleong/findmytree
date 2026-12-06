@@ -361,7 +361,8 @@ function pushSection(){
  const a=window.cloudAuth.status(),who=[a.isAdmin?T('push.admin'):'',a.isStaff?T('push.staff'):''].filter(Boolean).join(' ');
  return `<fieldset class="setting"><legend>${esc(T('push.title'))}</legend><p class="hint">${esc(who)}</p><p id="pushStatus" role="status"></p><button type="button" id="pushToggle" class="secondary" hidden></button></fieldset>`;
 }
-async function currentPush(){if(!pushSupported())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription();}
+// The worker may still be registering (slow start): don't wait for ever, read it as off.
+async function currentPush(){if(!pushSupported())return null;const reg=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(r,4000))]);return reg?reg.pushManager.getSubscription():null;}
 async function pushUI(){
  const status=$('#pushStatus'),button=$('#pushToggle');if(!status)return;
  if(!pushSupported()){status.textContent=T(isIOS()?'push.iphone':'push.unsupported');button.hidden=true;return;}
