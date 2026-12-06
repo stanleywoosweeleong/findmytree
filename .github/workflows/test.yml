@@ -25,4 +25,4 @@ jobs:
           node tests/browser/location.cjs
           node tests/browser/update.cjs
           node tests/browser/quick-register.cjs
-          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs && node tests/browser/settings.cjs && node tests/browser/gps-retry.cjs && node tests/browser/captcha.cjs
+          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs && node tests/browser/settings.cjs && node tests/browser/gps-retry.cjs && node tests/browser/captcha.cjs && node tests/browser/council.cjs
