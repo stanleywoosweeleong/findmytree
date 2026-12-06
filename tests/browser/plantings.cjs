@@ -90,7 +90,10 @@ async function open(browser,{user,admin=false,rows=[],refuse=false,geo={latitude
   // 5. An administrator verifies a pending claim (a reason is required to decline).
   const v=await open(browser,{user:ADMIN,admin:true,rows:[pending]});
   assert.equal(await v.page.locator('#verifyCount').innerText(),'1');
-  await v.page.locator('.nav[data-action="manage"]').click();await v.page.locator('[data-goto="verify"]').click();
+  await v.page.locator('.nav[data-action="manage"]').click();
+  // A background refresh while the menu is open must not take over its buttons.
+  await v.page.evaluate(()=>refresh());
+  await v.page.locator('[data-goto="verify"]').click();
   await v.page.locator('.record').filter({hasText:'Lim Wei'}).click();
   await v.page.getByRole('button',{name:"Can't verify"}).click();
   await v.page.locator('#reviewPlanting .error').filter({hasText:'Tell the planter why'}).waitFor();
