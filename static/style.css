@@ -214,6 +214,8 @@ html{touch-action:manipulation}
 .feedback-item .feedback-message{white-space:pre-wrap;font-size:14px}.feedback-reply{justify-content:flex-start}.report-actions{justify-content:flex-start;margin:8px 0 16px}.report-actions a{display:inline-block;text-decoration:none}.feedback-reply{align-items:center}.feedback-reply a{display:inline-block;text-decoration:none}.feedback-reply a.link{text-decoration:underline}.feedback-delete{margin-top:8px}.link.danger{color:#a94030}
 /* Desktop menu: a small gap between your own tree work and the inboxes */
 @media(min-width:701px){.sidebar .nav[data-view="reports"]{margin-top:14px}}
+/* Report review: even spacing between the parts. */
+.report-review{display:grid;gap:14px}.report-review>h3,.report-review>p{margin:0}.report-review>.report-actions{justify-content:flex-start}.report-review>form{gap:10px}.report-review .error{margin:0}.report-review .error:empty{display:none}.report-review>#statusForm{margin-top:4px;padding-top:14px;border-top:1px solid #e2e7de}
 /* BEGIN generated: daylight */
 @media(max-width:700px){
 .brand small{font-size:12px}
@@ -451,6 +453,7 @@ html[data-theme="dark"] .setting-options input:focus-visible+span{outline:2px so
 html[data-theme="dark"] .manage-list{border:1px solid #29322d}
 html[data-theme="dark"] dialog.human-check .human-cancel{border:1px solid #2f3a34;background:#151917;color:#9fbaa9}
 html[data-theme="dark"] .link.danger{color:#cd6454}
+html[data-theme="dark"] .report-review>#statusForm{border-top:1px solid #2a332e}
 @media(max-width:700px){html[data-theme="dark"] .workspace{color:#9caea3}}
 @media(max-width:700px){html[data-theme="dark"] .nav{color:#9caea3}}
 @media(max-width:700px){html[data-theme="dark"] .side-note p{color:#9bada3}}

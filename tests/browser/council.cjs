@@ -38,6 +38,10 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
   assert.equal(await page.locator('#assignReportForm select').inputValue(),'97b22847-0000-0000-0000-00000000c0de');
   await page.getByRole('button',{name:'Assign responsible council'}).click();
   await page.getByText('Assigned to Majlis Bandaraya Petaling Jaya').waitFor();
+  // Already assigned: the list shows that council, and the button offers a change.
+  assert.equal(await page.locator('#assignReportForm select').inputValue(),'97b22847-0000-0000-0000-00000000c0de','current council chosen');
+  await page.getByRole('button',{name:'Change council'}).waitFor();
+  if(process.env.SHOT)await page.locator('#modal').screenshot({path:process.env.SHOT});
   assert.deepEqual(calls[1],['assign',{p_report_id:report.id,p_authority_id:'97b22847-0000-0000-0000-00000000c0de'}]);
   await page.getByRole('button',{name:'Close dialog'}).click();
 
