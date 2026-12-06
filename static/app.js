@@ -379,12 +379,14 @@ async function togglePush(){
    const key=await window.cloudAuth.pushKey(),reg=await navigator.serviceWorker.ready;
    const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
-   const j=sub.toJSON();await window.cloudAuth.pushSave(j.endpoint,j.keys.p256dh,j.keys.auth);toast(T('push.done'));
+   const j=sub.toJSON();await window.cloudAuth.pushSave(j.endpoint,j.keys.p256dh,j.keys.auth,window.I18N.lang);toast(T('push.done'));
   }
  }catch(e){toast(/fetch|network|available/i.test(e.message)?T('push.failed'):e.message);}
  finally{button.disabled=false;await pushUI();}
 }
 // Signing out stops this device's alerts, so a shared phone does not keep them.
+// Alerts follow the app language: tell the server when it changes on this phone.
+addEventListener('languagechange-app',async()=>{try{if(!window.cloudEnabled||!pushEligible())return;const sub=await currentPush();if(!sub)return;const j=sub.toJSON();await window.cloudAuth.pushSave(j.endpoint,j.keys.p256dh,j.keys.auth,window.I18N.lang);}catch{}});
 async function stopPush(){const sub=await currentPush().catch(()=>null);if(!sub)return;try{await window.cloudAuth.pushRemove(sub.endpoint);}catch{}await sub.unsubscribe();}
 // Open what a notification points at: ./?report=<id> or ./?feedback=1
 async function openFromLink(href){

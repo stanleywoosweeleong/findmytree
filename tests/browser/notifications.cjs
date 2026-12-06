@@ -42,9 +42,15 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
   await a.page.locator('#pushStatus').filter({hasText:'Notifications are off for this device.'}).waitFor();
   await a.page.getByRole('button',{name:'Turn on notifications'}).click();
   await a.page.locator('#pushStatus').filter({hasText:'Notifications are on for this device.'}).waitFor();
-  assert.deepEqual(a.calls.find(c=>c[0]==='ft_push_subscribe')[1],{p_endpoint:'https://fcm.googleapis.com/fcm/send/fake-1',p_p256dh:'BPpppp',p_auth:'aaaa'});
+  assert.deepEqual(a.calls.find(c=>c[0]==='ft_push_subscribe')[1],{p_endpoint:'https://fcm.googleapis.com/fcm/send/fake-1',p_p256dh:'BPpppp',p_auth:'aaaa',p_lang:'en'});
   const opts=await a.page.evaluate(()=>({user:window.subscribedWith.userVisibleOnly,len:window.subscribedWith.applicationServerKey.length}));
   assert.deepEqual(opts,{user:true,len:65},'subscribed with the 65-byte app key');
+  // Changing the app language changes the alerts' language too.
+  await a.page.locator('#settingsForm input[name="lang"][value="ms"]').check({force:true});
+  for(let n=0;n<50&&!a.calls.some(c=>c[0]==='ft_push_subscribe'&&c[1].p_lang==='ms');n++)await a.page.waitForTimeout(100);
+  assert.equal(a.calls.filter(c=>c[0]==='ft_push_subscribe').pop()[1].p_lang,'ms','language sent to the server');
+  await a.page.locator('#settingsForm input[name="lang"][value="en"]').check({force:true});
+  await a.page.locator('#pushStatus').filter({hasText:'Notifications are on for this device.'}).waitFor();
   await a.page.getByRole('button',{name:'Turn off notifications'}).click();
   await a.page.locator('#pushStatus').filter({hasText:'Notifications are off for this device.'}).waitFor();
   assert.deepEqual(a.calls.find(c=>c[0]==='ft_push_unsubscribe')[1],{p_endpoint:'https://fcm.googleapis.com/fcm/send/fake-1'});

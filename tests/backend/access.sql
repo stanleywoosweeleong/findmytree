@@ -508,8 +508,13 @@ set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000004"}';
 select public.ft_push_subscribe('https://push.example/admin4','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
 set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000002';
 set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000002"}';
-select public.ft_push_subscribe('https://push.example/staff','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+select public.ft_push_subscribe('https://push.example/staff','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa','ms');
 reset role;
+-- Each phone keeps its language; an unknown one is read as English, and older apps (no language) get English.
+do $$ begin
+ if (select lang from ft_private.push_subscriptions where endpoint='https://push.example/staff')<>'ms' then raise exception 'Language not kept'; end if;
+ if (select lang from ft_private.push_subscriptions where endpoint='https://push.example/admin')<>'en' then raise exception 'Default language not English'; end if;
+end $$;
 -- 1. A public report without a council: both administrators, not the staff member.
 set local role anon;
 set local request.jwt.claim.sub='';
@@ -529,7 +534,7 @@ set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000001"}';
 select public.ft_assign_report('f3000000-0000-0000-0000-0000000000e1','f3000000-0000-0000-0000-0000000000a1');
 reset role;
 do $$ begin
- if (select count(*) from ft_private.push_outbox)<>1 or not exists(select 1 from ft_private.push_outbox where user_id='f3000000-0000-0000-0000-000000000002' and payload->>'title'='Report for Push council: Fallen tree') then raise exception 'Assigned report not queued for council staff only'; end if;
+ if (select count(*) from ft_private.push_outbox)<>1 or not exists(select 1 from ft_private.push_outbox where user_id='f3000000-0000-0000-0000-000000000002' and payload->>'title'='Report for Push council: Fallen tree' and payload->>'kind'='report-council' and payload->>'council'='Push council' and payload->>'problem'='Fallen tree') then raise exception 'Assigned report not queued for council staff only'; end if;
 end $$;
 delete from ft_private.push_outbox;
 -- 3. Feedback from a visitor: administrators.
@@ -550,7 +555,7 @@ grant execute on function public.ft_push_take() to service_role;
 set local role service_role;
 set local request.jwt.claims='{"role":"service_role"}';
 do $$ begin
- if (select count(*) from public.ft_push_take())<>2 then raise exception 'Queue not handed to the sender'; end if;
+ if (select count(*) from public.ft_push_take() where lang='en' and payload->>'kind'='feedback')<>2 then raise exception 'Queue not handed to the sender with languages'; end if;
  perform public.ft_push_forget(array['https://push.example/admin4']);
 end $$;
 reset role;

@@ -80,7 +80,7 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it on the **Feedback** screen (on phones, under **Manage**) and can reply in Gmail.
 - Hourly limits stop flooding: 100 trees and 150 observations per account; 30 reports and 10 feedback messages per account or connection, with an overall backstop.
 - A quick person check (Cloudflare Turnstile) before a signed-out visitor's report or feedback is sent, once switched on (see `supabase/README.md`). Signed-in people are not asked.
-- **Phone notifications** for staff and administrators (Settings → Notifications): new reports without a council and new feedback alert administrators; reports for a council alert that council's staff. Tapping one opens the report or the Feedback screen. On iPhone, add FindMyTree to the Home Screen first.
+- **Phone notifications** for staff and administrators (Settings → Notifications): new reports without a council and new feedback alert administrators; reports for a council alert that council's staff. Tapping one opens the report or the Feedback screen. Alerts come in the language the app is set to on that phone. On iPhone, add FindMyTree to the Home Screen first.
 
 ### Plant a tree: nicknames, verification and certificates
 

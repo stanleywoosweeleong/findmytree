@@ -58,6 +58,36 @@ export async function encrypt(payload, p256dh, authSecret, salt = crypto.getRand
   return concat(head, asPublic, sealed);
 }
 
+// Alert text in each phone's language (the language the app was set to when
+// notifications were turned on or last changed). Words match the app's own.
+const TEXT = {
+  ms: { 'report-new': 'Laporan baharu: {p}', 'report-council': 'Laporan untuk {c}: {p}', yours: 'PBT anda', feedback: 'Maklum balas baharu', map: 'Lokasi pada peta' },
+  zh: { 'report-new': '新报告：{p}', 'report-council': '{c}的报告：{p}', yours: '你的地方政府', feedback: '新反馈', map: '地图上的位置' },
+  ta: { 'report-new': 'புதிய புகார்: {p}', 'report-council': '{c} — புகார்: {p}', yours: 'உங்கள் உள்ளாட்சி', feedback: 'புதிய கருத்து', map: 'வரைபடத்தில் உள்ள இடம்' },
+};
+const PROBLEMS = {
+  'Broken / fallen branch': ['Dahan patah / tumbang', '树枝折断 / 掉落', 'உடைந்த / விழுந்த கிளை'],
+  'Leaning tree': ['Pokok condong', '树木倾斜', 'சாய்ந்த மரம்'],
+  'Damaged trunk': ['Batang rosak', '树干受损', 'சேதமடைந்த அடிமரம்'],
+  'Unhealthy leaves': ['Daun tidak sihat', '叶子不健康', 'நலமற்ற இலைகள்'],
+  'Fallen tree': ['Pokok tumbang', '树木倒下', 'விழுந்த மரம்'],
+  'Record is wrong / duplicate': ['Rekod salah / berganda', '记录错误 / 重复', 'பதிவு தவறு / நகல்'],
+  'Other concern': ['Masalah lain', '其他问题', 'பிற பிரச்சினை'],
+  'Tree concern': ['Masalah pokok', '树木问题', 'மரப் பிரச்சினை'],
+};
+export function localize(payload, lang) {
+  const t = TEXT[lang], { kind, ...rest } = payload || {};
+  if (!t || !kind || (kind !== 'feedback' && !t[kind])) return { title: rest.title, body: rest.body, url: rest.url, tag: rest.tag };
+  const out = { body: rest.body, url: rest.url, tag: rest.tag };
+  if (kind === 'feedback') out.title = t.feedback; // the message itself stays as written
+  else {
+    const p = PROBLEMS[rest.problem]?.[['ms', 'zh', 'ta'].indexOf(lang)] ?? rest.problem;
+    out.title = t[kind].replace('{c}', rest.council || t.yours).replace('{p}', p);
+    out.body = rest.place || t.map;
+  }
+  return out;
+}
+
 async function rpc(env, fetchImpl, name, args = {}) {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   const headers = { apikey: key, 'content-type': 'application/json' };
@@ -84,7 +114,7 @@ export async function handle(req, env, fetchImpl = fetch) {
     const gone = [];
     let sent = 0;
     await Promise.allSettled(rows.map(async r => {
-      const body = await encrypt(JSON.stringify(r.payload), r.p256dh, r.auth);
+      const body = await encrypt(JSON.stringify(localize(r.payload, r.lang)), r.p256dh, r.auth);
       const res = await fetchImpl(r.endpoint, { method: 'POST', body, headers: {
         authorization: await vapidHeader(r.endpoint, k), 'content-encoding': 'aes128gcm',
         'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high' } });

@@ -3,7 +3,7 @@
 // WebCrypto code that encrypts them, following RFC 8291 / RFC 8188.
 import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
-import { handle, encrypt, vapidHeader, newKeys, b64u, unb64u } from '../../supabase/functions/push-notify/handler.mjs';
+import { handle, encrypt, vapidHeader, newKeys, b64u, unb64u, localize } from '../../supabase/functions/push-notify/handler.mjs';
 
 const hmac = (key, data) => nodeCrypto.createHmac('sha256', key).update(data).digest();
 const expand = (prk, info, len) => hmac(prk, Buffer.concat([Buffer.from(info), Buffer.from([1])])).subarray(0, len);
@@ -56,7 +56,7 @@ assert(nodeCrypto.verify('sha256', Buffer.from(h + '.' + c), { key: verifyKey, d
 const env = { SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test' };
 let stored = null, forgotten = null; const delivered = [];
 const queue = [
-  { endpoint: 'https://fcm.googleapis.com/fcm/send/a', p256dh: a.p256dh, auth: a.authText, payload: { title: 'New feedback', body: 'Hello', url: './?feedback=1' } },
+  { endpoint: 'https://fcm.googleapis.com/fcm/send/a', p256dh: a.p256dh, auth: a.authText, lang: 'ms', payload: { kind: 'feedback', title: 'New feedback', body: 'Hello', url: './?feedback=1' } },
   { endpoint: 'https://web.push.apple.com/b', p256dh: b.p256dh, auth: b.authText, payload: { title: 'New feedback', body: 'Hello', url: './?feedback=1' } },
 ];
 const fakeFetch = async (url, opts) => {
@@ -81,7 +81,16 @@ assert.deepEqual(forgotten, ['https://web.push.apple.com/b'], 'expired phone for
 const toA = delivered.find(d => d.url.endsWith('/a'));
 assert.equal(toA.opts.headers['content-encoding'], 'aes128gcm'); assert.equal(toA.opts.headers.ttl, '86400');
 assert.match(toA.opts.headers.authorization, new RegExp('^vapid t=.+, k=' + publicKey + '$'));
-assert.deepEqual(JSON.parse(decrypt(toA.opts.body, a)), queue.length ? null : { title: 'New feedback', body: 'Hello', url: './?feedback=1' });
+assert.deepEqual(JSON.parse(decrypt(toA.opts.body, a)), { title: 'Maklum balas baharu', body: 'Hello', url: './?feedback=1' }, 'sent in the phone\'s language');
+// 4. Alert text in the phone's language; English when unknown or from an older queue.
+const council = { kind: 'report-council', problem: 'Fallen tree', place: 'Jalan Push, Petaling', council: 'MBPJ', title: 'Report for MBPJ: Fallen tree', body: 'Jalan Push, Petaling', url: './?report=1', tag: 'report-1' };
+assert.deepEqual(localize(council, 'ms'), { title: 'Laporan untuk MBPJ: Pokok tumbang', body: 'Jalan Push, Petaling', url: './?report=1', tag: 'report-1' });
+assert.equal(localize(council, 'zh').title, 'MBPJ的报告：树木倒下');
+assert.equal(localize(council, 'ta').title, 'MBPJ — புகார்: விழுந்த மரம்');
+assert.deepEqual(localize(council, 'en'), { title: 'Report for MBPJ: Fallen tree', body: 'Jalan Push, Petaling', url: './?report=1', tag: 'report-1' });
+assert.deepEqual(localize({ kind: 'report-new', problem: 'Something odd', place: '', title: 'New report: Something odd', body: 'Location on the map' }, 'zh'), { title: '新报告：Something odd', body: '地图上的位置', url: undefined, tag: undefined }, 'unknown problem kept as written');
+assert.equal(localize({ kind: 'report-council', problem: 'Leaning tree', place: 'X', council: null }, 'ms').title, 'Laporan untuk PBT anda: Pokok condong');
+assert.deepEqual(localize({ title: 'Old', body: 'x' }, 'ms'), { title: 'Old', body: 'x', url: undefined, tag: undefined }, 'older queue rows stay English');
 // Empty queue: nothing sent.
 r = await handle(new Request('https://fn.example/push-notify', { method: 'POST', body: '{}' }), env, fakeFetch);
 assert.deepEqual(await r.json(), { sent: 0, gone: 0, queued: 0 });

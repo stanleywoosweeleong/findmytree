@@ -27,7 +27,7 @@ if(window.cloudEnabled){
     async sendFeedback(message,contact,page){if(config.turnstileSiteKey&&!session)return publicSubmit(config,'feedback',{message,contact,page});unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
     async feedback(){return unwrap(await client.rpc('ft_feedback_inbox'));},
     async pushKey(){const res=await fetch(config.supabaseUrl+'/functions/v1/push-notify',{headers:{apikey:config.publishableKey}});if(!res.ok)throw Error('Notifications are not available right now.');return (await res.json()).publicKey;},
-    async pushSave(endpoint,p256dh,auth){unwrap(await client.rpc('ft_push_subscribe',{p_endpoint:endpoint,p_p256dh:p256dh,p_auth:auth}));},
+    async pushSave(endpoint,p256dh,auth,lang='en'){unwrap(await client.rpc('ft_push_subscribe',{p_endpoint:endpoint,p_p256dh:p256dh,p_auth:auth,p_lang:lang}));},
     async pushRemove(endpoint){unwrap(await client.rpc('ft_push_unsubscribe',{p_endpoint:endpoint}));},
     async deleteFeedback(id){const rows=unwrap(await client.from('ft_feedback').delete().eq('id',id).select('id'));if(!rows.length)throw Error('This feedback could not be deleted. It may already be gone, or your account is not an administrator.');},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
