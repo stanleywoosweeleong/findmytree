@@ -42,6 +42,7 @@ For another deployment, apply all migration files in order, configure an owner e
 - Inspections are immutable through the client API. The inspection RPC updates the current tree condition and adds history atomically under invoker rights/RLS.
 - Only condition and report status are client-updateable; authority, authorship, location and timestamps cannot be reassigned through updates.
 - Public records exclude user IDs. Inspection authorship (`created_by`) is not readable by any client.
+- **Phone notifications** (`20261207060000_push_notifications.sql`, Edge Function `supabase/functions/push-notify`). Staff and administrators can turn them on in **Settings → Notifications** (on iPhone, only after adding FindMyTree to the Home Screen). Three alerts: a new report with no council → all administrators; a report reaching a council (new, or assigned later) → that council's staff; new feedback → administrators. The person who caused the event is not alerted. Database triggers queue messages in `ft_private.push_outbox` and call the function through `pg_net` (URL in `ft_private.settings` `push_function_url`); the function encrypts and sends them (Web Push with VAPID), and forgets phones that have unsubscribed. Its signing keys are created on first use and kept in `ft_private.settings`, so no secret needs setting. Deploy with `supabase functions deploy push-notify --no-verify-jwt`. Unsent messages are dropped after a day. Notification text is in English. Signing out stops alerts on that device.
 
 ## Verification
 
@@ -63,7 +64,7 @@ Run it by hand with `select ft_private.purge();` (as the database owner). Un-hid
 
 ## Operational limits
 
-Photos are compressed JPEGs stored alongside records in Postgres for the pilot. Move them to access-controlled object storage before a large rollout. Lists are fetched in pages but the entire inventory is rendered; use viewport queries for large inventories. Public reports need no login; with the person check switched on (see above), they pass Cloudflare Turnstile and the per-source hourly limits. Database constraints cap each report's size, but are not abuse prevention. Set backup/retention policies and usage alerts in the project dashboard. No email alerts or automatic boundary routing are enabled.
+Photos are compressed JPEGs stored alongside records in Postgres for the pilot. Move them to access-controlled object storage before a large rollout. Lists are fetched in pages but the entire inventory is rendered; use viewport queries for large inventories. Public reports need no login; with the person check switched on (see above), they pass Cloudflare Turnstile and the per-source hourly limits. Database constraints cap each report's size, but are not abuse prevention. Set backup/retention policies and usage alerts in the project dashboard. There are no email alerts (phone notifications are described above) and no automatic boundary routing.
 
 Local browser records remain on their original devices. They are not automatically uploaded when shared mode is enabled; export and review them before a deliberate import. The Python SQLite server remains an optional development fallback and is separate from the Supabase data store.
 

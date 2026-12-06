@@ -77,9 +77,10 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - Each tree page shows a public summary of its reports (problem, date, status, who handles it). Descriptions and photos stay private.
 - Anyone can flag a record with **Record is wrong / duplicate**. Administrators can **Hide this record** from the public and show it again later.
 - Names and email addresses of the people who add records are not shown publicly.
-- **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it under **Staff approvals → Tester feedback**.
+- **About & privacy** (link under the map) explains what is public and private. **Send feedback** (same place, and in the account screen) reaches administrators, who read it on the **Feedback** screen (on phones, under **Manage**) and can reply in Gmail.
 - Hourly limits stop flooding: 100 trees and 150 observations per account; 30 reports and 10 feedback messages per account or connection, with an overall backstop.
 - A quick person check (Cloudflare Turnstile) before a signed-out visitor's report or feedback is sent, once switched on (see `supabase/README.md`). Signed-in people are not asked.
+- **Phone notifications** for staff and administrators (Settings → Notifications): new reports without a council and new feedback alert administrators; reports for a council alert that council's staff. Tapping one opens the report or the Feedback screen. On iPhone, add FindMyTree to the Home Screen first.
 
 ### Plant a tree: nicknames, verification and certificates
 
