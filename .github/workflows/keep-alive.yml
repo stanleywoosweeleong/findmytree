@@ -1,0 +1,33 @@
+name: Keep database awake
+# Supabase pauses free projects after about a week of low activity. A small read
+# every three days keeps the pilot online through quiet weeks. It uses the same
+# public (publishable) key the app ships with in static/config.js, so no secret
+# is needed. Move to Supabase Pro before a public launch: Pro is never paused.
+on:
+  schedule:
+    - cron: '17 3 */3 * *'   # 03:17 UTC (11:17 Malaysia) every third day
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: static/config.js
+          sparse-checkout-cone-mode: false
+      - name: Read one tree from the database
+        run: |
+          url=$(sed -n "s/.*supabaseUrl: *'\([^']*\)'.*/\1/p" static/config.js)
+          key=$(sed -n "s/.*publishableKey: *'\([^']*\)'.*/\1/p" static/config.js)
+          test -n "$url" && test -n "$key" || { echo "No Supabase settings in static/config.js"; exit 1; }
+          for try in 1 2 3; do
+            code=$(curl -s -o body.json -w '%{http_code}' "$url/rest/v1/ft_trees?select=id&limit=1" -H "apikey: $key")
+            if [ "$code" = 200 ]; then echo "Database is awake."; exit 0; fi
+            echo "Attempt $try: HTTP $code"; sleep 20
+          done
+          cat body.json; echo
+          echo "::error::The database did not answer. If the Supabase project is paused, restore it in the Supabase dashboard."
+          exit 1

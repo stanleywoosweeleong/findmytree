@@ -14,6 +14,8 @@ A mobile-friendly pilot for local authorities starting a tree inventory from zer
 
 Supabase integration provides shared records, Google sign-in with administrator approval, authority-scoped permissions and private report/inspection access. Follow [backend setup](supabase/README.md). Set the public connection settings in `static/config.js`; an unconfigured GitHub Pages deployment continues to use the explicitly labelled local pilot. Existing local records are not uploaded automatically.
 
+**Keeping the free database awake.** Supabase pauses a free project after about a week of low activity; the app still opens, but sign-in, sync, reports and alerts stop until the project is restored in the Supabase dashboard. The "Keep database awake" workflow (`.github/workflows/keep-alive.yml`) reads one tree every three days with the public key from `static/config.js`, so no secret is needed. Run it by hand from the Actions tab to check it. If it fails, GitHub emails the repository owner: restore the project in Supabase. GitHub turns off scheduled workflows in a public repository after 60 days with no commits; the Actions tab then offers to turn it back on. Supabase Pro is never paused, so move to Pro before a public launch.
+
 ## Run
 
 Requires Python 3.12 or later. No Python packages or build step are required.
