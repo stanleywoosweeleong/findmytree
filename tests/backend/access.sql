@@ -432,3 +432,27 @@ set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
 set local request.headers='{}';
 insert into public.ft_reports(lat,lng,data) values (3,101,'{"road":"A","landmark":"A","problem":"P","description":"Signed in"}');
 rollback;
+
+-- Feedback inbox: administrators see who sent each message; nobody else can read it.
+begin;
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('f1000000-0000-0000-0000-000000000001','admin@example.test','{}'),
+ ('f1000000-0000-0000-0000-000000000002','mapper@example.test','{"full_name":"Aminah Tan"}');
+insert into public.ft_admins(user_id) values ('f1000000-0000-0000-0000-000000000001');
+insert into public.ft_feedback(message,created_by) values ('Signed-in note','f1000000-0000-0000-0000-000000000002');
+insert into public.ft_feedback(message,contact) values ('Anonymous note','012-3456789');
+set local role authenticated;
+set local request.jwt.claim.sub='f1000000-0000-0000-0000-000000000002';
+set local request.jwt.claims='{"sub":"f1000000-0000-0000-0000-000000000002"}';
+do $$ begin
+ begin perform public.ft_feedback_inbox(); raise exception 'Non-administrator read the feedback inbox';
+ exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claim.sub='f1000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"sub":"f1000000-0000-0000-0000-000000000001"}';
+do $$ begin
+ if not exists(select 1 from public.ft_feedback_inbox() where message='Signed-in note' and sender_name='Aminah Tan' and sender_email='mapper@example.test') then raise exception 'Sender not shown to administrator'; end if;
+ if not exists(select 1 from public.ft_feedback_inbox() where message='Anonymous note' and sender_id is null and contact='012-3456789') then raise exception 'Anonymous feedback missing'; end if;
+end $$;
+reset role;
+rollback;

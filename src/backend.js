@@ -25,7 +25,7 @@ if(window.cloudEnabled){
     async setPlanterName(treeId,name){unwrap(await client.from('ft_plantings').update({planter_name:name}).eq('tree_id',treeId).select('tree_id').single());},
     // Signed-out feedback goes through the person check when it is switched on.
     async sendFeedback(message,contact,page){if(config.turnstileSiteKey&&!session)return publicSubmit(config,'feedback',{message,contact,page});unwrap(await client.from('ft_feedback').insert({message,contact,page}));},
-    async feedback(){return unwrap(await client.from('ft_feedback').select('id,created,message,contact,page').order('created',{ascending:false}).limit(100));},
+    async feedback(){return unwrap(await client.rpc('ft_feedback_inbox'));},
     async assignReport(id,authorityId){unwrap(await client.rpc('ft_assign_report',{p_report_id:id,p_authority_id:authorityId||null}));},
     async requests(){return unwrap(await client.from('ft_access_requests').select('*').order('created'));},
     async requestAccess(requested_authority,full_name){unwrap(await client.from('ft_access_requests').insert({requested_authority,full_name}));},

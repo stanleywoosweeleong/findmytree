@@ -8,6 +8,10 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
   const context=await browser.newContext({viewport:{width:1280,height:900}}),s=session(admin),calls=[];
+  const inbox=[
+   {id:'f1',created:'2026-12-06T08:00:00+00:00',message:'The map is great',contact:'',page:'trees',sender_id:'b1000000-0000-0000-0000-000000000001',sender_name:'Aminah Tan',sender_email:'aminah@example.test'},
+   {id:'f2',created:'2026-12-06T07:00:00+00:00',message:'Cannot find my tree',contact:'012-345 6789',page:'mine',sender_id:null,sender_name:null,sender_email:null},
+   {id:'f3',created:'2026-12-06T06:00:00+00:00',message:'Nice',contact:'',page:'trees',sender_id:null,sender_name:null,sender_email:null}];
   const authorities=[{id:'97b22847-bc21-4d8b-b812-e67fb1dc50af',name:'Shah Alam',state:'Selangor'}];
   await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
   await context.route(API+'/**',route=>{
@@ -16,6 +20,7 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
    else if(p.endsWith('/ft_authorities')){if(req.method()==='POST'){const b=req.postDataJSON();calls.push(['add',b]);authorities.push({id:'97b22847-0000-0000-0000-00000000c0de',...b});data=null;}else data=authorities;}
    else if(p.endsWith('/ft_admins'))data=[{user_id:admin}];
    else if(p.endsWith('/ft_reports'))data=[report];
+   else if(p.endsWith('/rpc/ft_feedback_inbox'))data=inbox;
    else if(p.endsWith('/rpc/ft_assign_report')){calls.push(['assign',req.postDataJSON()]);report.authority_id=req.postDataJSON().p_authority_id;data=null;}
    return route.fulfill({status:200,json:data,headers:{'access-control-allow-origin':'*'}});
   });
@@ -33,7 +38,30 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
   await page.getByRole('button',{name:'Assign responsible council'}).click();
   await page.getByText('Assigned to Majlis Bandaraya Petaling Jaya').waitFor();
   assert.deepEqual(calls[1],['assign',{p_report_id:report.id,p_authority_id:'97b22847-0000-0000-0000-00000000c0de'}]);
+  await page.getByRole('button',{name:'Close dialog'}).click();
+
+  // Feedback has its own screen, with who sent it and how to reply.
+  await page.locator('#feedbackCount').filter({hasText:'3'}).waitFor();
+  await page.locator('#feedbackNavButton').click();
+  const items=page.locator('.feedback-item');
+  await items.first().waitFor();
+  assert.equal(await items.count(),3);
+  const first=items.nth(0);
+  assert.match(await first.textContent(),/Aminah Tan · aminah@example\.test/);
+  assert.match(await first.textContent(),/User ID: b1000000-0000-0000-0000-000000000001/);
+  assert.match(await first.getByRole('link',{name:'Reply by email'}).getAttribute('href'),/^mailto:aminah@example\.test\?subject=Re%3A%20your%20FindMyTree%20feedback/);
+  const second=items.nth(1);
+  assert.match(await second.textContent(),/Not signed in · Contact: 012-345 6789/);
+  assert.match(await second.getByRole('link',{name:'Reply on WhatsApp'}).getAttribute('href'),/^https:\/\/wa\.me\/60123456789\?text=/);
+  assert.equal(await second.getByRole('link',{name:'Call'}).getAttribute('href'),'tel:0123456789');
+  assert.match(await items.nth(2).textContent(),/No way to reply/);
+  assert.equal(await page.locator('#feedbackCount').textContent(),'','seen after opening');
+  await page.getByRole('button',{name:'Close dialog'}).click();
+  // Staff approvals no longer holds feedback.
+  await page.locator('#adminPanelButton').click();await page.locator('#authorityForm').waitFor();
+  assert.equal(await page.getByText('Tester feedback').count(),0);
+  assert.equal(await page.locator('.feedback-item').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('council tests passed');
+  console.log('council and feedback inbox tests passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

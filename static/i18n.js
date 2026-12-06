@@ -8,7 +8,7 @@ const LANGS={en:{name:'English',html:'en'},ms:{name:'Bahasa Melayu',html:'ms'},z
 const S={
 en:{
  'nav.trees':'Tree explorer','nav.trees.short':'Trees','nav.reports':'Report inbox','nav.reports.short':'Inbox','nav.mine':'My trees','nav.mine.short':'My trees',
- 'nav.verify':'Plantings to verify','nav.verify.short':'Verify','nav.staff':'Staff approvals','nav.staff.short':'Staff','nav.manage':'Manage','nav.help':'Help','nav.settings':'Settings',
+ 'nav.verify':'Plantings to verify','nav.verify.short':'Verify','nav.staff':'Staff approvals','nav.staff.short':'Staff','nav.feedback':'Feedback','nav.feedback.short':'Feedback','nav.manage':'Manage','nav.help':'Help','nav.settings':'Settings',
  'brand.tag':'GROWING A LIVING RECORD','side.workspace':'COMMUNITY & COUNCIL TREE MAP','side.noteTitle':'Better care starts with knowing your trees.','side.noteText':'One shared record. From the first planting to the next inspection.','side.pilot':'Pilot workspace · Malaysia',
  'head.eyebrow':'OUR URBAN FOREST','head.title':'Every tree, a living record.','head.sub':'Find, document and care for trees across your communities.',
  'act.report':'Report a concern','act.report.short':'Report','act.plant':'Plant a tree','act.plant.short':'Plant','act.register':'Register a tree','act.register.short':'Register',
@@ -50,11 +50,11 @@ en:{
   ['Saved on this device','Records saved without a connection stay in this browser until they upload. Do not clear browser data until All synced appears.']],
  'set.title':'Settings','set.language':'Language','set.theme':'Appearance','set.light':'Light','set.dark':'Dark','set.auto':'Match phone','set.size':'Text size','set.normal':'Standard','set.large':'Large','set.xl':'Extra large','set.saved':'Saved on this device.',
  'set.partial':'',
- 'fb.title':'Send feedback','fb.hint':'Tell us what worked, what was confusing or what went wrong. Only FindMyTree administrators read this.','fb.message':'Your feedback','fb.placeholder':'What were you trying to do, and what happened?','fb.contact':'Phone or email (optional, if you would like a reply)','fb.send':'Send feedback','fb.offline':'Sending feedback needs a connection. Please try again when you are online.','fb.thanks':'Thank you — your feedback was sent.'
+ 'fb.title':'Send feedback','fb.hint':'Tell us what worked, what was confusing or what went wrong. Only FindMyTree administrators read this.','fb.message':'Your feedback','fb.placeholder':'What were you trying to do, and what happened?','fb.contact':'Phone or email (optional, if you would like a reply)','fb.send':'Send feedback','fb.signedIn':'You are signed in, so the FindMyTree team knows who sent this and can reply to your Google email.','fb.offline':'Sending feedback needs a connection. Please try again when you are online.','fb.thanks':'Thank you — your feedback was sent.'
 },
 ms:{
  'nav.trees':'Peneroka pokok','nav.trees.short':'Pokok','nav.reports':'Peti laporan','nav.reports.short':'Laporan','nav.mine':'Pokok saya','nav.mine.short':'Pokok saya',
- 'nav.verify':'Penanaman untuk disahkan','nav.verify.short':'Sahkan','nav.staff':'Kelulusan kakitangan','nav.staff.short':'Staf','nav.manage':'Urus','nav.help':'Bantuan','nav.settings':'Tetapan',
+ 'nav.verify':'Penanaman untuk disahkan','nav.verify.short':'Sahkan','nav.staff':'Kelulusan kakitangan','nav.staff.short':'Staf','nav.feedback':'Maklum balas','nav.feedback.short':'Maklum balas','nav.manage':'Urus','nav.help':'Bantuan','nav.settings':'Tetapan',
  'brand.tag':'MEMBINA REKOD HIDUP','side.workspace':'PETA POKOK KOMUNITI & PBT','side.noteTitle':'Penjagaan yang lebih baik bermula dengan mengenali pokok anda.','side.noteText':'Satu rekod bersama. Dari penanaman pertama hingga pemeriksaan seterusnya.','side.pilot':'Ruang kerja perintis · Malaysia',
  'head.eyebrow':'HUTAN BANDAR KITA','head.title':'Setiap pokok, satu rekod hidup.','head.sub':'Cari, rekod dan jaga pokok di seluruh komuniti anda.',
  'act.report':'Laporkan masalah','act.report.short':'Lapor','act.plant':'Tanam pokok','act.plant.short':'Tanam','act.register':'Daftar pokok','act.register.short':'Daftar',
@@ -96,11 +96,11 @@ ms:{
   ['Disimpan pada peranti ini','Rekod yang disimpan tanpa sambungan kekal dalam pelayar ini sehingga dimuat naik. Jangan padam data pelayar sehingga Semua diselaraskan dipaparkan.']],
  'set.title':'Tetapan','set.language':'Bahasa','set.theme':'Paparan','set.light':'Cerah','set.dark':'Gelap','set.auto':'Ikut telefon','set.size':'Saiz teks','set.normal':'Biasa','set.large':'Besar','set.xl':'Sangat besar','set.saved':'Disimpan pada peranti ini.',
  'set.partial':'Sesetengah skrin — borang, butiran pokok dan alat kakitangan — masih dalam bahasa Inggeris sementara terjemahan disiapkan.',
- 'fb.title':'Hantar maklum balas','fb.hint':'Beritahu kami apa yang berfungsi, apa yang mengelirukan atau apa yang tidak kena. Hanya pentadbir FindMyTree membaca ini.','fb.message':'Maklum balas anda','fb.placeholder':'Apa yang anda cuba lakukan, dan apa yang berlaku?','fb.contact':'Telefon atau e-mel (pilihan, jika mahu balasan)','fb.send':'Hantar maklum balas','fb.offline':'Menghantar maklum balas memerlukan sambungan. Sila cuba lagi apabila dalam talian.','fb.thanks':'Terima kasih — maklum balas anda telah dihantar.'
+ 'fb.title':'Hantar maklum balas','fb.hint':'Beritahu kami apa yang berfungsi, apa yang mengelirukan atau apa yang tidak kena. Hanya pentadbir FindMyTree membaca ini.','fb.message':'Maklum balas anda','fb.placeholder':'Apa yang anda cuba lakukan, dan apa yang berlaku?','fb.contact':'Telefon atau e-mel (pilihan, jika mahu balasan)','fb.send':'Hantar maklum balas','fb.signedIn':'Anda sudah log masuk, jadi pasukan FindMyTree tahu siapa yang menghantar ini dan boleh membalas ke e-mel Google anda.','fb.offline':'Menghantar maklum balas memerlukan sambungan. Sila cuba lagi apabila dalam talian.','fb.thanks':'Terima kasih — maklum balas anda telah dihantar.'
 },
 zh:{
  'nav.trees':'树木浏览','nav.trees.short':'树木','nav.reports':'报告收件箱','nav.reports.short':'收件箱','nav.mine':'我的树','nav.mine.short':'我的树',
- 'nav.verify':'待核实的种植','nav.verify.short':'核实','nav.staff':'职员审批','nav.staff.short':'职员','nav.manage':'管理','nav.help':'帮助','nav.settings':'设置',
+ 'nav.verify':'待核实的种植','nav.verify.short':'核实','nav.staff':'职员审批','nav.staff.short':'职员','nav.feedback':'反馈','nav.feedback.short':'反馈','nav.manage':'管理','nav.help':'帮助','nav.settings':'设置',
  'brand.tag':'成长中的活记录','side.workspace':'社区与地方政府树木地图','side.noteTitle':'了解你的树，才能更好地照顾它们。','side.noteText':'一份共享记录，从第一次种植到下一次检查。','side.pilot':'试点工作区 · 马来西亚',
  'head.eyebrow':'我们的城市森林','head.title':'每一棵树，都是一份活的记录。','head.sub':'在你的社区中寻找、记录和照顾树木。',
  'act.report':'报告问题','act.report.short':'报告','act.plant':'种一棵树','act.plant.short':'种树','act.register':'登记树木','act.register.short':'登记',
@@ -142,11 +142,11 @@ zh:{
   ['保存在此设备上','没有网络时保存的记录会留在此浏览器中，直到上传。在显示“已全部同步”之前，请不要清除浏览器数据。']],
  'set.title':'设置','set.language':'语言','set.theme':'外观','set.light':'浅色','set.dark':'深色','set.auto':'跟随手机','set.size':'字号','set.normal':'标准','set.large':'大','set.xl':'特大','set.saved':'已保存在此设备上。',
  'set.partial':'部分页面（表格、树木详情和职员工具）仍为英文，翻译正在进行中。',
- 'fb.title':'发送反馈','fb.hint':'告诉我们哪些好用、哪些令人困惑或出了什么问题。只有 FindMyTree 管理员会阅读。','fb.message':'你的反馈','fb.placeholder':'你想做什么？发生了什么？','fb.contact':'电话或电子邮件（可选，如需回复）','fb.send':'发送反馈','fb.offline':'发送反馈需要网络。请联网后再试。','fb.thanks':'谢谢，你的反馈已发送。'
+ 'fb.title':'发送反馈','fb.hint':'告诉我们哪些好用、哪些令人困惑或出了什么问题。只有 FindMyTree 管理员会阅读。','fb.message':'你的反馈','fb.placeholder':'你想做什么？发生了什么？','fb.contact':'电话或电子邮件（可选，如需回复）','fb.send':'发送反馈','fb.signedIn':'你已登录，因此 FindMyTree 团队知道是谁发送的，并可以回复到你的 Google 邮箱。','fb.offline':'发送反馈需要网络。请联网后再试。','fb.thanks':'谢谢，你的反馈已发送。'
 },
 ta:{
  'nav.trees':'மரங்களைத் தேடு','nav.trees.short':'மரங்கள்','nav.reports':'புகார் பெட்டி','nav.reports.short':'புகார்கள்','nav.mine':'என் மரங்கள்','nav.mine.short':'என் மரங்கள்',
- 'nav.verify':'சரிபார்க்க வேண்டிய நடவுகள்','nav.verify.short':'சரிபார்','nav.staff':'பணியாளர் ஒப்புதல்கள்','nav.staff.short':'பணியாளர்','nav.manage':'நிர்வாகம்','nav.help':'உதவி','nav.settings':'அமைப்புகள்',
+ 'nav.verify':'சரிபார்க்க வேண்டிய நடவுகள்','nav.verify.short':'சரிபார்','nav.staff':'பணியாளர் ஒப்புதல்கள்','nav.staff.short':'பணியாளர்','nav.feedback':'கருத்துகள்','nav.feedback.short':'கருத்து','nav.manage':'நிர்வாகம்','nav.help':'உதவி','nav.settings':'அமைப்புகள்',
  'brand.tag':'வளரும் உயிர்ப் பதிவு','side.workspace':'சமூக & உள்ளாட்சி மர வரைபடம்','side.noteTitle':'உங்கள் மரங்களை அறிவதே சிறந்த பராமரிப்பின் தொடக்கம்.','side.noteText':'ஒரே பகிர்ந்த பதிவு. முதல் நடவு முதல் அடுத்த ஆய்வு வரை.','side.pilot':'முன்னோட்டப் பணியிடம் · மலேசியா',
  'head.eyebrow':'நமது நகர்க் காடு','head.title':'ஒவ்வொரு மரமும் ஒரு உயிர்ப் பதிவு.','head.sub':'உங்கள் சமூகங்களில் உள்ள மரங்களைக் கண்டறிந்து, பதிவுசெய்து, பராமரியுங்கள்.',
  'act.report':'பிரச்சினையைத் தெரிவி','act.report.short':'தெரிவி','act.plant':'மரம் நடு','act.plant.short':'நடு','act.register':'மரத்தைப் பதிவுசெய்','act.register.short':'பதிவு',
@@ -188,7 +188,7 @@ ta:{
   ['இந்தச் சாதனத்தில் சேமிக்கப்பட்டவை','இணையமின்றிச் சேமித்த பதிவுகள் பதிவேற்றப்படும் வரை இந்த உலாவியில் இருக்கும். அனைத்தும் ஒத்திசைந்தது என்று தோன்றும் வரை உலாவித் தரவை நீக்க வேண்டாம்.']],
  'set.title':'அமைப்புகள்','set.language':'மொழி','set.theme':'தோற்றம்','set.light':'வெளிர்','set.dark':'இருண்ட','set.auto':'கைபேசியைப் போல','set.size':'எழுத்தளவு','set.normal':'இயல்பு','set.large':'பெரியது','set.xl':'மிகப் பெரியது','set.saved':'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது.',
  'set.partial':'சில திரைகள் — படிவங்கள், மர விவரங்கள், பணியாளர் கருவிகள் — மொழிபெயர்ப்பு முடியும் வரை ஆங்கிலத்தில் இருக்கும்.',
- 'fb.title':'கருத்தை அனுப்பு','fb.hint':'எது வேலை செய்தது, எது குழப்பமாக இருந்தது, எது தவறாகப் போனது என்று சொல்லுங்கள். FindMyTree நிர்வாகிகள் மட்டுமே இதைப் படிப்பார்கள்.','fb.message':'உங்கள் கருத்து','fb.placeholder':'நீங்கள் என்ன செய்ய முயன்றீர்கள், என்ன நடந்தது?','fb.contact':'தொலைபேசி அல்லது மின்னஞ்சல் (விருப்பம், பதில் வேண்டுமெனில்)','fb.send':'கருத்தை அனுப்பு','fb.offline':'கருத்தை அனுப்ப இணையம் தேவை. இணையம் வந்ததும் மீண்டும் முயற்சிக்கவும்.','fb.thanks':'நன்றி — உங்கள் கருத்து அனுப்பப்பட்டது.'
+ 'fb.title':'கருத்தை அனுப்பு','fb.hint':'எது வேலை செய்தது, எது குழப்பமாக இருந்தது, எது தவறாகப் போனது என்று சொல்லுங்கள். FindMyTree நிர்வாகிகள் மட்டுமே இதைப் படிப்பார்கள்.','fb.message':'உங்கள் கருத்து','fb.placeholder':'நீங்கள் என்ன செய்ய முயன்றீர்கள், என்ன நடந்தது?','fb.contact':'தொலைபேசி அல்லது மின்னஞ்சல் (விருப்பம், பதில் வேண்டுமெனில்)','fb.send':'கருத்தை அனுப்பு','fb.signedIn':'நீங்கள் உள்நுழைந்துள்ளதால், இதை யார் அனுப்பினார் என்பது FindMyTree குழுவுக்குத் தெரியும்; உங்கள் Google மின்னஞ்சலுக்குப் பதிலளிக்க முடியும்.','fb.offline':'கருத்தை அனுப்ப இணையம் தேவை. இணையம் வந்ததும் மீண்டும் முயற்சிக்கவும்.','fb.thanks':'நன்றி — உங்கள் கருத்து அனுப்பப்பட்டது.'
 }};
 const KEY='findmytree-lang';
 function guess(){const n=(navigator.languages||[navigator.language||'en']).map(l=>String(l).toLowerCase());for(const l of n){if(l.startsWith('ms')||l.startsWith('id'))return 'ms';if(l.startsWith('zh'))return 'zh';if(l.startsWith('ta'))return 'ta';if(l.startsWith('en'))return 'en';}return 'en';}

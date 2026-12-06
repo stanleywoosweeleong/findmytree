@@ -60,6 +60,8 @@ const openTree=async(page,road)=>{await page.locator('.record').filter({hasText:
   await c.page.locator('#login').click();
   await c.page.getByText('Work for a council? Request council access').waitFor();
   await c.page.locator('#accountFeedback').click();
+  assert.equal(await c.page.locator('#feedbackForm [name="contact"]').count(),0,'signed-in senders are not asked for contact details');
+  await c.page.getByText('the FindMyTree team knows who sent this',{exact:false}).waitFor();
   await c.page.locator('[name="message"]').fill('The map was easy to use');
   await c.page.locator('#feedbackForm button').click();
   await c.page.locator('#toast').filter({hasText:'feedback was sent'}).waitFor();

@@ -210,6 +210,8 @@ html{touch-action:manipulation}
 }
 /* Person check (CAPTCHA) for signed-out reports and feedback */
 @media(min-width:701px){dialog.human-check{max-width:380px}}dialog.human-check{text-align:center}dialog.human-check .human-title{font-size:16px;font-weight:700;margin:0 0 10px}dialog.human-check .human-widget{display:flex;justify-content:center;min-height:70px;margin:14px 0}dialog.human-check .human-cancel{border:1px solid #d9e1d6;background:#fff;color:#3f5748;border-radius:7px;padding:10px 18px}
+/* Feedback inbox */
+.feedback-item .feedback-message{white-space:pre-wrap;font-size:14px}.feedback-reply{justify-content:flex-start}.feedback-reply a{display:inline-block;text-decoration:none}
 /* BEGIN generated: daylight */
 @media(max-width:700px){
 .brand small{font-size:12px}
@@ -293,6 +295,7 @@ label{font-size:14px}
 .help-version{font-size:13px;color:#4c5c51}
 .setting legend{font-size:15px}
 .aa{font-size:15px}
+.feedback-item .feedback-message{font-size:15px}
 :root{font-weight:500;-webkit-text-size-adjust:100%}
 input,select,textarea,.filters input,.filters select{font-size:16px}
 ::placeholder{color:#5f7064;opacity:1}
@@ -581,6 +584,7 @@ html[data-size="large"] .aa{font-size:15.0px}
 html[data-size="large"] .aa-l{font-size:18.5px}
 html[data-size="large"] .aa-xl{font-size:22.0px}
 html[data-size="large"] dialog.human-check .human-title{font-size:18.5px}
+html[data-size="large"] .feedback-item .feedback-message{font-size:16.0px}
 @media(max-width:700px){html[data-size="large"] .brand small{font-size:14.0px}}
 @media(max-width:700px){html[data-size="large"] .workspace{font-size:14.0px}}
 @media(max-width:700px){html[data-size="large"] .nav{font-size:17.0px}}
@@ -648,6 +652,7 @@ html[data-size="large"] dialog.human-check .human-title{font-size:18.5px}
 @media(max-width:700px){html[data-size="large"] .help-version{font-size:15.0px}}
 @media(max-width:700px){html[data-size="large"] .setting legend{font-size:17.0px}}
 @media(max-width:700px){html[data-size="large"] .aa{font-size:17.0px}}
+@media(max-width:700px){html[data-size="large"] .feedback-item .feedback-message{font-size:17.0px}}
 @media(max-width:700px){html[data-size="large"] input,html[data-size="large"] select,html[data-size="large"] textarea,html[data-size="large"] .filters input,html[data-size="large"] .filters select{font-size:18.5px}}
 @media(max-width:700px){html[data-size="large"] .record h3{font-size:19.5px}}
 @media(max-width:700px){html[data-size="large"] .sidebar .nav{font-size:14.0px}}
@@ -753,6 +758,7 @@ html[data-size="xl"] .aa{font-size:17.0px}
 html[data-size="xl"] .aa-l{font-size:21.0px}
 html[data-size="xl"] .aa-xl{font-size:24.5px}
 html[data-size="xl"] dialog.human-check .human-title{font-size:21.0px}
+html[data-size="xl"] .feedback-item .feedback-message{font-size:18.0px}
 @media(max-width:700px){html[data-size="xl"] .brand small{font-size:15.5px}}
 @media(max-width:700px){html[data-size="xl"] .workspace{font-size:15.5px}}
 @media(max-width:700px){html[data-size="xl"] .nav{font-size:19.5px}}
@@ -820,6 +826,7 @@ html[data-size="xl"] dialog.human-check .human-title{font-size:21.0px}
 @media(max-width:700px){html[data-size="xl"] .help-version{font-size:17.0px}}
 @media(max-width:700px){html[data-size="xl"] .setting legend{font-size:19.5px}}
 @media(max-width:700px){html[data-size="xl"] .aa{font-size:19.5px}}
+@media(max-width:700px){html[data-size="xl"] .feedback-item .feedback-message{font-size:19.5px}}
 @media(max-width:700px){html[data-size="xl"] input,html[data-size="xl"] select,html[data-size="xl"] textarea,html[data-size="xl"] .filters input,html[data-size="xl"] .filters select{font-size:21.0px}}
 @media(max-width:700px){html[data-size="xl"] .record h3{font-size:22.0px}}
 @media(max-width:700px){html[data-size="xl"] .sidebar .nav{font-size:15.5px}}
