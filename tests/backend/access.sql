@@ -184,17 +184,35 @@ do $$ begin
  update public.ft_trees set condition='Healthy' where id='a3000000-0000-0000-0000-000000000001';
  if found then raise exception 'Contributor still edits a claimed tree'; end if;
 end $$;
--- 7: only administrators hide records; hidden trees disappear for everyone else.
+-- 7: only administrators hide records; hidden trees disappear for everyone else,
+-- with their observation notes and photos.
 do $$ begin begin perform public.ft_set_tree_hidden('a3000000-0000-0000-0000-000000000003',true); raise exception 'Non-admin hid a tree'; exception when raise_exception then if sqlerrm<>'Administrator access required' then raise; end if; end; end $$;
+set local request.jwt.claims='{"app_metadata":{"provider":"google"}}';
+select public.ft_sync_record('a3000000-0000-0000-0000-000000000005','trees','{"authority_id":"","lat":"3","lng":"101","condition":"Healthy","road":"W","landmark":"Wrong","district":"D","town":"D"}',now());
+select public.ft_sync_record('a3000000-0000-0000-0000-000000000006','inspections','{"tree_id":"a3000000-0000-0000-0000-000000000005","condition":"Healthy","notes":"Note on a wrong record","photo":"data:image/jpeg;base64,AA=="}',now());
 set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000003';
 select public.ft_set_tree_hidden('a3000000-0000-0000-0000-000000000003',true);
-do $$ begin if (select count(*) from public.ft_trees where hidden)<>1 then raise exception 'Admin cannot see hidden tree'; end if; end $$;
+select public.ft_set_tree_hidden('a3000000-0000-0000-0000-000000000005',true);
+do $$ begin
+ if (select count(*) from public.ft_trees where hidden)<>2 then raise exception 'Admin cannot see hidden trees'; end if;
+ if (select count(*) from public.ft_inspections where tree_id in ('a3000000-0000-0000-0000-000000000003','a3000000-0000-0000-0000-000000000005'))<>2 then raise exception 'Admin cannot review observations of hidden trees'; end if;
+end $$;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000002';
+do $$ begin
+ if exists(select 1 from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000003') then raise exception 'Council sees observations of its hidden tree'; end if;
+ if not exists(select 1 from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000001') then raise exception 'Visible council tree lost its observations'; end if;
+end $$;
+set local request.jwt.claim.sub='a1000000-0000-0000-0000-000000000001';
+do $$ begin
+ if exists(select 1 from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000005') then raise exception 'Signed-in user sees observations of a hidden tree'; end if;
+end $$;
 set local role anon;
 set local request.jwt.claim.sub='';
 set local request.jwt.claims='{}';
 do $$ begin
  if exists(select 1 from public.ft_trees where id='a3000000-0000-0000-0000-000000000003') then raise exception 'Hidden tree visible to public'; end if;
  if exists(select 1 from public.ft_tree_reports('a3000000-0000-0000-0000-000000000003')) then raise exception 'Reports of hidden tree visible'; end if;
+ if exists(select 1 from public.ft_inspections where tree_id='a3000000-0000-0000-0000-000000000005') then raise exception 'Public sees notes and photos of a hidden tree'; end if;
 end $$;
 rollback;
 -- Pilot safeguards: hourly limits (retries never blocked) and private feedback.
