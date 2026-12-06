@@ -1,4 +1,4 @@
-// Phone notifications: the Settings switch, who sees it, opening a report from a
+// Phone notifications: on by default for staff, the Settings switch, who sees it, opening a report from a
 // notification, and sign-out stopping alerts. The browser's push service is
 // faked (a headless browser cannot reach the real one).
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
@@ -11,10 +11,12 @@ const FAKE_PUSH=()=>{let sub=null;
  PushManager.prototype.getSubscription=async function(){return sub;};
  PushManager.prototype.subscribe=async function(o){window.subscribedWith=o;sub={endpoint:'https://fcm.googleapis.com/fcm/send/fake-1',toJSON(){return {endpoint:this.endpoint,keys:{p256dh:'BPpppp',auth:'aaaa'}};},async unsubscribe(){sub=null;window.unsubscribed=true;return true;}};return sub;};
 };
-async function open(browser,{user,ios=false,path=''}={}){
- const context=await browser.newContext({viewport:{width:1280,height:900},...(ios?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}:{}),permissions:['notifications']});
+async function open(browser,{user,ios=false,path='',allowed=true}={}){
+ const context=await browser.newContext({viewport:{width:1280,height:900},...(ios?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}:{}),permissions:allowed?['notifications']:[]});
  const calls=[],s=session(user);
  await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
+ // Headless Chromium reports an unasked permission as denied: fake a phone that has not asked yet.
+ if(!allowed)await context.addInitScript(()=>{let p='default';Object.defineProperty(Notification,'permission',{get:()=>p});Notification.requestPermission=async()=>(p='granted');});
  if(ios)await context.addInitScript(()=>{delete window.PushManager;});else await context.addInitScript(FAKE_PUSH);
  await context.route(API+'/**',route=>{
   const req=route.request(),p=new URL(req.url()).pathname;let data=[];
@@ -34,13 +36,14 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
  // Full Chromium (new headless): the slim headless shell always reports notifications as blocked.
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'chromium'}),args:['--no-sandbox']});
  try{
-  // 1. An administrator turns notifications on and off.
+  // 1. On a phone that already allows notifications, an administrator gets them
+  // without doing anything, and can turn them off and on in Settings.
   const a=await open(browser,{user:admin});
   await a.page.locator('#feedbackNavButton').waitFor({state:'attached'});
+  for(let n=0;n<50&&!a.calls.some(c=>c[0]==='ft_push_subscribe');n++)await a.page.waitForTimeout(100);
+  assert.equal(await a.page.locator('#pushAsk').isVisible(),false,'no question when the phone already allows them');
   await settings(a.page);
   await a.page.getByText('You will be alerted to new reports without a council and to new feedback.').waitFor();
-  await a.page.locator('#pushStatus').filter({hasText:'Notifications are off for this device.'}).waitFor();
-  await a.page.getByRole('button',{name:'Turn on notifications'}).click();
   await a.page.locator('#pushStatus').filter({hasText:'Notifications are on for this device.'}).waitFor();
   assert.deepEqual(a.calls.find(c=>c[0]==='ft_push_subscribe')[1],{p_endpoint:'https://fcm.googleapis.com/fcm/send/fake-1',p_p256dh:'BPpppp',p_auth:'aaaa',p_lang:'en'});
   const opts=await a.page.evaluate(()=>({user:window.subscribedWith.userVisibleOnly,len:window.subscribedWith.applicationServerKey.length}));
@@ -54,6 +57,11 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
   await a.page.getByRole('button',{name:'Turn off notifications'}).click();
   await a.page.locator('#pushStatus').filter({hasText:'Notifications are off for this device.'}).waitFor();
   assert.deepEqual(a.calls.find(c=>c[0]==='ft_push_unsubscribe')[1],{p_endpoint:'https://fcm.googleapis.com/fcm/send/fake-1'});
+  // Turned off stays off on the next launch.
+  const subs=a.calls.filter(c=>c[0]==='ft_push_subscribe').length;
+  await a.page.reload();await a.page.locator('#feedbackNavButton').waitFor({state:'attached'});await a.page.waitForTimeout(800);
+  assert.equal(a.calls.filter(c=>c[0]==='ft_push_subscribe').length,subs,'not subscribed again after turning off');
+  await settings(a.page);await a.page.locator('#pushStatus').filter({hasText:'Notifications are off for this device.'}).waitFor();
   // A notification tapped while the app is open: the report opens.
   await a.page.getByRole('button',{name:'Close dialog'}).click();
   await a.page.evaluate(id=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'open',url:'./?report='+id}})),report.id);
@@ -71,6 +79,21 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
   assert.equal(a.calls.filter(c=>c[0]==='ft_push_unsubscribe').length,before+1,'sign-out removes the subscription');
   assert.deepEqual(a.errors,[]);await a.context.close();
 
+  // 1b. Not yet allowed: a banner offers them; Not now hides it until the next launch.
+  const q=await open(browser,{user:admin,allowed:false});
+  await q.page.locator('#pushAsk').filter({hasText:'Get an alert on this phone when a report arrives.'}).waitFor();
+  await q.page.getByRole('button',{name:'Not now'}).click();
+  assert.equal(await q.page.locator('#pushAsk').isVisible(),false);
+  await q.page.reload();await q.page.locator('#feedbackNavButton').waitFor({state:'attached'});await q.page.waitForTimeout(800);
+  assert.equal(await q.page.locator('#pushAsk').isVisible(),false,'Not now lasts for this session');
+  await q.page.evaluate(()=>sessionStorage.clear());await q.page.reload();
+  await q.page.locator('#pushAsk').waitFor();
+  await q.page.locator('#pushAskYes').click();
+  for(let n=0;n<50&&!q.calls.some(c=>c[0]==='ft_push_subscribe');n++)await q.page.waitForTimeout(100);
+  assert.ok(q.calls.some(c=>c[0]==='ft_push_subscribe'),'Turn on subscribes');
+  assert.equal(await q.page.locator('#pushAsk').isVisible(),false);
+  assert.deepEqual(q.errors,[]);await q.context.close();
+
   // 2. Opening the app from a notification link: the report, or the Feedback screen.
   const l=await open(browser,{user:admin,path:'?report='+report.id});
   await l.page.locator('#modalTitle').filter({hasText:'Review public report'}).waitFor();
@@ -85,11 +108,15 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
   await m.page.locator('#list').waitFor();await m.page.waitForTimeout(500);
   await settings(m.page);
   assert.equal(await m.page.locator('#pushToggle').count(),0);
+  assert.equal(await m.page.locator('#pushAsk').isVisible(),false,'no banner for mappers');
+  assert.ok(!m.calls.some(c=>c[0]==='ft_push_subscribe'));
   await m.context.close();
 
   // 4. iPhone in Safari (no push): told to add FindMyTree to the Home Screen.
   const i=await open(browser,{user:admin,ios:true});
   await i.page.locator('#feedbackNavButton').waitFor({state:'attached'});
+  await i.page.locator('#pushAsk').filter({hasText:'add FindMyTree to the Home Screen'}).waitFor();
+  assert.equal(await i.page.locator('#pushAskYes').isVisible(),false);
   await settings(i.page);
   await i.page.locator('#pushStatus').filter({hasText:'Add to Home Screen'}).waitFor();
   assert.equal(await i.page.locator('#pushToggle').isVisible(),false);

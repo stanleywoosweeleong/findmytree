@@ -26,7 +26,7 @@ function markerIcon(condition) { return L.divIcon({className:'',html:`<div class
 const STREET_ZOOM=16;
 function mapView(){try{const v=JSON.parse(localStorage.getItem('findmytree-map'));if(v&&isFinite(v.lat)&&isFinite(v.lng)&&v.zoom>=3&&v.zoom<=19)return {center:[v.lat,v.lng],zoom:v.zoom};}catch{}return {center:[3.139,101.6869],zoom:STREET_ZOOM};}
 function initMap(){if(!window.L)return;$('#map').innerHTML='';const view=mapView();map=L.map('map').setView(view.center,view.zoom);map.on('moveend zoomend',()=>{const c=map.getCenter();try{localStorage.setItem('findmytree-map',JSON.stringify({lat:+c.lat.toFixed(5),lng:+c.lng.toFixed(5),zoom:map.getZoom()}));}catch{}});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19}).addTo(map);markers=L.layerGroup().addTo(map);}
-async function refresh(){trees=await api('trees');if(token){try{reports=await api('reports');}catch{token='';sessionStorage.removeItem('staffToken');reports=[];}}const account=window.cloudEnabled?window.cloudAuth.status():null;const canTriage=!window.cloudEnabled||account?.isStaff||account?.isAdmin;$('.nav[data-view="reports"]').hidden=!canTriage;plantings=window.cloudEnabled&&account?.signedIn?await api('plantings').catch(()=>[]):[];const me=account?.userId;$('.nav[data-view="mine"]').hidden=!window.cloudEnabled;$('.account-box').classList.toggle('signed-in',!!account?.signedIn);$('#plantTree').hidden=!window.cloudEnabled;$('.nav[data-view="verify"]').hidden=!(window.cloudEnabled&&(account?.isStaff||account?.isAdmin));$('#mineCount').textContent=plantings.filter(p=>p.planter===me).length||'';$('#verifyCount').textContent=plantings.filter(p=>p.status==='Pending'&&(p.planter!==me||account?.isAdmin)).length||'';$('.nav[data-action="manage"]').hidden=$('.nav[data-view="reports"]').hidden&&$('.nav[data-view="verify"]').hidden&&!account?.isAdmin;if($(`.nav[data-view="${view}"]`)?.hidden){view='trees';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='trees'));}$('#login').textContent=window.localPilot?'Local pilot':!window.cloudEnabled?(token?'Sign out':'Staff sign in'):account?.signedIn?T('acct.signedIn'):T('acct.signIn');$('#login').setAttribute('aria-label',window.cloudEnabled&&account?.signedIn?T('acct.signedInLabel'):$('#login').textContent);if(window.cloudEnabled&&!account?.signedIn)$('#login').innerHTML=`<span class="full">${esc(T('acct.signIn'))}</span><span class="brief">${esc(T('acct.signIn.short'))}</span>`;$('#accountStatus').textContent=window.localPilot?'This device only':!window.cloudEnabled?(token?'Staff signed in':'Staff workspace'):account?.signedIn?(account.isAdmin?T('acct.admin'):account.isStaff?T('acct.staff'):T('acct.mapper')):T('acct.guest');$('#accountHint').textContent=window.cloudEnabled?(account?.signedIn?(account.email||T('acct.signedInHint')):T('acct.guestHint')):token?'You are signed in to this browser.':'Sign in to register trees and manage reports.';const shown=trees.filter(t=>!t.hidden),hiddenCount=trees.length-shown.length;$('#total').textContent=shown.length;$('#totalNote').classList.toggle('alert',!!hiddenCount);$('#totalNote').textContent=hiddenCount?T('stat.hidden',{n:hiddenCount}):T('stat.totalNote');$('#healthy').textContent=shown.filter(t=>t.condition==='Healthy').length;$('#attention').textContent=shown.filter(t=>['Monitor','Needs attention'].includes(t.condition)).length;$('#districts').textContent=new Set(shown.map(t=>t.district)).size;const selected=$('#districtFilter').value;$('#districtFilter').innerHTML=`<option value="">${esc(T('filter.district'))}</option>`+options([...new Set(trees.map(t=>t.district))].sort());$('#districtFilter').value=selected;$('#reportCount').textContent=token?reports.filter(r=>r.status!=='Resolved').length||'':'';updateManageCount();render();}
+async function refresh(){trees=await api('trees');if(token){try{reports=await api('reports');}catch{token='';sessionStorage.removeItem('staffToken');reports=[];}}const account=window.cloudEnabled?window.cloudAuth.status():null;const canTriage=!window.cloudEnabled||account?.isStaff||account?.isAdmin;$('.nav[data-view="reports"]').hidden=!canTriage;plantings=window.cloudEnabled&&account?.signedIn?await api('plantings').catch(()=>[]):[];const me=account?.userId;$('.nav[data-view="mine"]').hidden=!window.cloudEnabled;$('.account-box').classList.toggle('signed-in',!!account?.signedIn);$('#plantTree').hidden=!window.cloudEnabled;$('.nav[data-view="verify"]').hidden=!(window.cloudEnabled&&(account?.isStaff||account?.isAdmin));$('#mineCount').textContent=plantings.filter(p=>p.planter===me).length||'';$('#verifyCount').textContent=plantings.filter(p=>p.status==='Pending'&&(p.planter!==me||account?.isAdmin)).length||'';$('.nav[data-action="manage"]').hidden=$('.nav[data-view="reports"]').hidden&&$('.nav[data-view="verify"]').hidden&&!account?.isAdmin;if($(`.nav[data-view="${view}"]`)?.hidden){view='trees';document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view==='trees'));}$('#login').textContent=window.localPilot?'Local pilot':!window.cloudEnabled?(token?'Sign out':'Staff sign in'):account?.signedIn?T('acct.signedIn'):T('acct.signIn');$('#login').setAttribute('aria-label',window.cloudEnabled&&account?.signedIn?T('acct.signedInLabel'):$('#login').textContent);if(window.cloudEnabled&&!account?.signedIn)$('#login').innerHTML=`<span class="full">${esc(T('acct.signIn'))}</span><span class="brief">${esc(T('acct.signIn.short'))}</span>`;$('#accountStatus').textContent=window.localPilot?'This device only':!window.cloudEnabled?(token?'Staff signed in':'Staff workspace'):account?.signedIn?(account.isAdmin?T('acct.admin'):account.isStaff?T('acct.staff'):T('acct.mapper')):T('acct.guest');$('#accountHint').textContent=window.cloudEnabled?(account?.signedIn?(account.email||T('acct.signedInHint')):T('acct.guestHint')):token?'You are signed in to this browser.':'Sign in to register trees and manage reports.';const shown=trees.filter(t=>!t.hidden),hiddenCount=trees.length-shown.length;$('#total').textContent=shown.length;$('#totalNote').classList.toggle('alert',!!hiddenCount);$('#totalNote').textContent=hiddenCount?T('stat.hidden',{n:hiddenCount}):T('stat.totalNote');$('#healthy').textContent=shown.filter(t=>t.condition==='Healthy').length;$('#attention').textContent=shown.filter(t=>['Monitor','Needs attention'].includes(t.condition)).length;$('#districts').textContent=new Set(shown.map(t=>t.district)).size;const selected=$('#districtFilter').value;$('#districtFilter').innerHTML=`<option value="">${esc(T('filter.district'))}</option>`+options([...new Set(trees.map(t=>t.district))].sort());$('#districtFilter').value=selected;$('#reportCount').textContent=token?reports.filter(r=>r.status!=='Resolved').length||'':'';updateManageCount();render();pushDefault();}
 const VIEWS={trees:['nav.trees','tree'],reports:['nav.reports','report'],mine:['nav.mine','tree'],verify:['nav.verify','claim']};
 function plantingsFor(v){const me=window.cloudEnabled?window.cloudAuth.status().userId:null,admin=window.cloudEnabled&&window.cloudAuth.status().isAdmin;return v==='mine'?plantings.filter(p=>p.planter===me):v==='verify'?plantings.filter(p=>p.status==='Pending'&&(p.planter!==me||admin)):null;}
 const plantingBadge=p=>p?`<span class="badge ${p.status==='Acknowledged'?'planted':'warn'}">🌱 ${esc(p.status==='Acknowledged'?'Planting acknowledged':p.status==='Pending'?'Awaiting acknowledgement':p.status)}</span>`:'';
@@ -246,7 +246,7 @@ async function cloudLogin(){
     let request=null;if(!state.isStaff&&!state.isAdmin){try{request=(await window.cloudAuth.requests())[0];}catch{}}
     const councils=window.cloudAuth.authorities(true).map(a=>a.name).join(', ');
     modal('Your account',`<p class="hint">Signed in as ${esc(state.email)}. You can map trees and add observations anywhere. Your name and email are not shown on the records you add.</p>${state.isAdmin?'<p>You are a FindMyTree <strong>administrator</strong>.</p>':''}${state.isStaff?`<p>Council access: <strong>${esc(councils)}</strong></p>`:request?`<p>Your council access request for <strong>${esc(request.requested_authority)}</strong> is <strong>${esc(request.status.toLowerCase())}</strong>.</p>`:state.isAdmin?'':`<details class="council-request"><summary>Work for a council? Request council access</summary><form id="accessForm"><p class="hint">Council staff manage their council’s trees and reports. An administrator approves each request.</p><label>Your full name<input name="fullName" required maxlength="200" value="${esc(state.fullName||'')}"></label><label>Council / organisation you work for<input name="council" required maxlength="200"></label><p class="error" role="alert"></p><button class="primary">Request council access</button></form></details>`}<div class="form-actions"><button id="accountFeedback" class="secondary">Send feedback</button><button id="signOut" class="secondary">Sign out</button></div>`);$('#accountFeedback').onclick=()=>feedbackForm();
-    $('#signOut').onclick=async()=>{try{await stopPush().catch(()=>{});await window.cloudAuth.logout();token='';reports=[];$('#adminPanelButton')?.remove();$('#modal').close();await refresh();toast('Signed out.');}catch(e){toast(e.message);}};
+    $('#signOut').onclick=async()=>{try{await stopPush().catch(()=>{});pushOffered=false;$('#pushAsk').hidden=true;await window.cloudAuth.logout();token='';reports=[];$('#adminPanelButton')?.remove();$('#modal').close();await refresh();toast('Signed out.');}catch(e){toast(e.message);}};
     $('#accessForm')?.addEventListener('submit',async e=>{e.preventDefault();try{await window.cloudAuth.requestAccess(e.target.elements.council.value,e.target.elements.fullName.value);await cloudLogin();}catch(err){e.target.querySelector('.error').textContent=err.message;}});
     return;
   }
@@ -398,16 +398,43 @@ async function pushUI(){
  const sub=await currentPush().catch(()=>null);
  status.textContent=T(sub?'push.on':'push.off');button.textContent=T(sub?'push.turnOff':'push.turnOn');button.dataset.on=sub?'1':'';button.hidden=false;
 }
+async function subscribePush(){
+ const key=await window.cloudAuth.pushKey(),reg=await navigator.serviceWorker.ready;
+ const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
+ const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+ const j=sub.toJSON();await window.cloudAuth.pushSave(j.endpoint,j.keys.p256dh,j.keys.auth,window.I18N.lang);
+ localStorage.removeItem(PUSH_OFF);$('#pushAsk').hidden=true;
+}
+// On by default for staff and administrators: subscribe at once where the phone
+// already allows notifications, otherwise offer them once per launch (browsers
+// only ask for permission after a tap). Turning them off in Settings is remembered.
+const PUSH_OFF='findmytree-push-off',PUSH_LATER='findmytree-push-later';let pushOffered=false;
+function pushAsk(key,canTurnOn){$('#pushAskText').dataset.i18n=key;$('#pushAskText').textContent=T(key);$('#pushAskYes').hidden=!canTurnOn;$('#pushAsk').hidden=false;}
+async function pushDefault(){
+ if(pushOffered||!window.cloudEnabled||!pushEligible())return;pushOffered=true;
+ try{
+  if(localStorage.getItem(PUSH_OFF))return;
+  const later=sessionStorage.getItem(PUSH_LATER);
+  if(!pushSupported()){if(isIOS()&&!later)pushAsk('push.askIphone',false);return;}
+  if(Notification.permission==='denied'||await currentPush())return;
+  if(Notification.permission==='granted'){await subscribePush();toast(T('push.done'));await pushUI();return;}
+  if(!later)pushAsk('push.ask',true);
+ }catch{}
+}
+$('#pushAskYes').onclick=async()=>{
+ $('#pushAsk').hidden=true;
+ try{if(await Notification.requestPermission()==='granted'){await subscribePush();toast(T('push.done'));}}
+ catch(e){toast(/fetch|network|available/i.test(e.message)?T('push.failed'):e.message);}
+ finally{await pushUI();}
+};
+$('#pushAskNo').onclick=()=>{$('#pushAsk').hidden=true;sessionStorage.setItem(PUSH_LATER,'1');};
 async function togglePush(){
  const button=$('#pushToggle');button.disabled=true;
  try{
-  if(button.dataset.on){await stopPush();toast(T('push.stopped'));}
+  if(button.dataset.on){await stopPush();localStorage.setItem(PUSH_OFF,'1');toast(T('push.stopped'));}
   else{
    if(await Notification.requestPermission()!=='granted'){await pushUI();return;}
-   const key=await window.cloudAuth.pushKey(),reg=await navigator.serviceWorker.ready;
-   const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4));
-   const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
-   const j=sub.toJSON();await window.cloudAuth.pushSave(j.endpoint,j.keys.p256dh,j.keys.auth,window.I18N.lang);toast(T('push.done'));
+   await subscribePush();toast(T('push.done'));
   }
  }catch(e){toast(/fetch|network|available/i.test(e.message)?T('push.failed'):e.message);}
  finally{button.disabled=false;await pushUI();}
