@@ -1,9 +1,9 @@
 // Person check (Cloudflare Turnstile) for signed-out reports and feedback.
 // Turnstile and the "public-submit" function are faked; nothing leaves the test.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
-const config=fs.readFileSync(path.join(__dirname,'../../static/config.js'),'utf8');
+// The test chooses its own site key, or none (the direct path).
+const config=require('./config-without-captcha.cjs').text;
 const FAKE_TURNSTILE=`window.turnstile={render(el,o){const n=window.tsRenders=(window.tsRenders||0)+1;const mode=window.tsMode||'pass';
  if(mode==='pass')setTimeout(()=>o.callback('token-'+n),50);
  else if(mode==='error')setTimeout(()=>o['error-callback'](),50);
@@ -118,7 +118,7 @@ async function report(page,text){
   assert.equal(u.fn.length,0);assert.equal(u.loads(),0,'Turnstile never loads for signed-in people');
   await u.context.close();
 
-  // 6. No site key configured (today's live setting): the old direct path, no check.
+  // 6. No site key configured (the switch-off setting): the old direct path, no check.
   const o=await open(browser,{siteKey:false});
   await report(o.page,'Before switch-on');
   await until(o.page,async()=>o.calls.some(c=>c[0]==='ft_sync_record'),'direct sync');

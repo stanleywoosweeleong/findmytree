@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const context=await browser.newContext({geolocation:{latitude:3.0738,longitude:101.5183,accuracy:12},permissions:['geolocation'],viewport:{width:390,height:844}});
  let lookups=0,submission;
+ await require('./config-without-captcha.cjs').route(context);
  await context.route('https://lykqikjuzzlghjwdolpo.supabase.co/**',r=>{if(r.request().url().includes('ft_sync_record')){submission=r.request().postDataJSON();return r.fulfill({json:submission.p_id});}return r.fulfill({json:[]});});
  await context.route('https://nominatim.openstreetmap.org/**',r=>{const url=new URL(r.request().url());assert.equal(url.searchParams.get('lon'),'101.5183');assert.equal(url.searchParams.get('zoom'),'18');lookups++;return r.fulfill({json:{address:{state:'Selangor',district:'Petaling',road:'Test road'}}});});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(process.env.TEST_URL||'http://localhost:3001/static/');await page.getByText('Ready for offline recording.',{exact:false}).waitFor({state:'attached'});assert.equal(lookups,0);
