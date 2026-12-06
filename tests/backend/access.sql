@@ -481,3 +481,79 @@ delete from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1';
 reset role;
 do $$ begin if exists(select 1 from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1') then raise exception 'Administrator could not delete feedback'; end if; end $$;
 rollback;
+
+-- Phone notifications: who is queued for what.
+begin;
+insert into auth.users(id,email) values
+ ('f3000000-0000-0000-0000-000000000001','admin3@example.test'),
+ ('f3000000-0000-0000-0000-000000000002','staff3@example.test'),
+ ('f3000000-0000-0000-0000-000000000003','mapper3@example.test'),
+ ('f3000000-0000-0000-0000-000000000004','admin4@example.test');
+insert into public.ft_admins(user_id) values ('f3000000-0000-0000-0000-000000000001'),('f3000000-0000-0000-0000-000000000004');
+insert into public.ft_authorities(id,name,state) values ('f3000000-0000-0000-0000-0000000000a1','Push council','Selangor');
+insert into public.ft_memberships(user_id,authority_id) values ('f3000000-0000-0000-0000-000000000002','f3000000-0000-0000-0000-0000000000a1');
+set local role authenticated;
+-- A tree mapper (not staff) cannot subscribe.
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000003';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000003"}';
+do $$ begin
+ begin perform public.ft_push_subscribe('https://push.example/m','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa'); raise exception 'Mapper subscribed';
+ exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000001"}';
+select public.ft_push_subscribe('https://push.example/admin','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000004';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000004"}';
+select public.ft_push_subscribe('https://push.example/admin4','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000002';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000002"}';
+select public.ft_push_subscribe('https://push.example/staff','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+reset role;
+-- 1. A public report without a council: both administrators, not the staff member.
+set local role anon;
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+set local request.headers='{"cf-connecting-ip":"198.51.100.77"}';
+insert into public.ft_reports(id,lat,lng,data) values ('f3000000-0000-0000-0000-0000000000e1',3,101,'{"road":"Jalan Push","landmark":"A","problem":"Fallen tree","description":"Blocking road","district":"Petaling"}');
+reset role;
+do $$ begin
+ if (select count(*) from ft_private.push_outbox where payload->>'title'='New report: Fallen tree' and payload->>'url'='./?report=f3000000-0000-0000-0000-0000000000e1')<>2 then raise exception 'New report not queued for both administrators'; end if;
+ if exists(select 1 from ft_private.push_outbox where user_id='f3000000-0000-0000-0000-000000000002') then raise exception 'Staff told about an unassigned report'; end if;
+end $$;
+delete from ft_private.push_outbox;
+-- 2. An administrator assigns it: the council's staff, not the administrator who did it.
+set local role authenticated;
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000001"}';
+select public.ft_assign_report('f3000000-0000-0000-0000-0000000000e1','f3000000-0000-0000-0000-0000000000a1');
+reset role;
+do $$ begin
+ if (select count(*) from ft_private.push_outbox)<>1 or not exists(select 1 from ft_private.push_outbox where user_id='f3000000-0000-0000-0000-000000000002' and payload->>'title'='Report for Push council: Fallen tree') then raise exception 'Assigned report not queued for council staff only'; end if;
+end $$;
+delete from ft_private.push_outbox;
+-- 3. Feedback from a visitor: administrators.
+set local request.jwt.claim.sub='';
+set local request.jwt.claims='{}';
+insert into public.ft_feedback(message) values ('Please add   more trees');
+do $$ begin
+ if (select count(*) from ft_private.push_outbox where payload->>'title'='New feedback' and payload->>'body'='Please add more trees')<>2 then raise exception 'Feedback not queued for administrators'; end if;
+end $$;
+-- Only the Edge Function takes the queue.
+set local role authenticated;
+do $$ begin
+ begin perform public.ft_push_take(); raise exception 'Signed-in user read the push queue';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+grant execute on function public.ft_push_take() to service_role;
+set local role service_role;
+set local request.jwt.claims='{"role":"service_role"}';
+do $$ begin
+ if (select count(*) from public.ft_push_take())<>2 then raise exception 'Queue not handed to the sender'; end if;
+ perform public.ft_push_forget(array['https://push.example/admin4']);
+end $$;
+reset role;
+do $$ begin if exists(select 1 from ft_private.push_outbox) then raise exception 'Queue not emptied'; end if; end $$;
+do $$ begin if exists(select 1 from ft_private.push_subscriptions where endpoint='https://push.example/admin4') then raise exception 'Expired subscription kept'; end if; end $$;
+rollback;

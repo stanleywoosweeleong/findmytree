@@ -16,7 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: git diff --exit-code -- static/backend.js
-      - run: node tests/edge/public-submit.test.mjs
+      - run: node tests/edge/public-submit.test.mjs && node tests/edge/push-notify.test.mjs
       - run: sh tests/backend/run.sh
       - run: npx playwright install --with-deps chromium
       - run: |
@@ -25,4 +25,4 @@ jobs:
           node tests/browser/location.cjs
           node tests/browser/update.cjs
           node tests/browser/quick-register.cjs
-          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs && node tests/browser/settings.cjs && node tests/browser/gps-retry.cjs && node tests/browser/captcha.cjs && node tests/browser/council.cjs
+          node tests/browser/community.cjs && node tests/browser/plantings.cjs && node tests/browser/timeline.cjs && node tests/browser/settings.cjs && node tests/browser/gps-retry.cjs && node tests/browser/captcha.cjs && node tests/browser/council.cjs && node tests/browser/notifications.cjs

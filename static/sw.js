@@ -118,3 +118,19 @@ self.addEventListener('message',event=>{
  if(msg?.type==='hello'){const known=client&&served.has(client.id)?served.get(client.id):null;if(client)served.delete(client.id);event.waitUntil((known!==null?Promise.resolve(known):version()).then(v=>client?.postMessage({type:'version',when:'opened',version:v})));return;}
  if(msg?.type==='check')event.waitUntil(refreshShell().then(version).then(v=>client?.postMessage({type:'version',when:'latest',version:v})));
 });
+
+// Phone notifications (sent by the "push-notify" function). Tapping one opens
+// the report or the Feedback screen, in an open FindMyTree window if there is one.
+self.addEventListener('push',event=>{
+ let m={};try{m=event.data?event.data.json():{};}catch{m={body:event.data?.text()||''};}
+ event.waitUntil(self.registration.showNotification(m.title||'FindMyTree',{body:m.body||'',tag:m.tag||undefined,renotify:Boolean(m.tag),icon:abs('./icons/icon-192.png'),data:{url:m.url||'./'}}));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ const url=new URL(event.notification.data?.url||'./',self.registration.scope).href;
+ event.waitUntil((async()=>{
+  const open=(await self.clients.matchAll({type:'window',includeUncontrolled:true})).find(c=>c.url.startsWith(self.registration.scope));
+  if(open){await open.focus();open.postMessage({type:'open',url});return;}
+  await self.clients.openWindow(url);
+ })());
+});
