@@ -7,8 +7,14 @@ on:
   schedule:
     - cron: '17 3 */3 * *'   # 03:17 UTC (11:17 Malaysia) every third day
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Pretend the database did not answer, to test the alert issue'
+        type: boolean
+        default: false
 permissions:
   contents: read
+  issues: write   # opens an alert issue when the database does not answer, closes it when it does
 jobs:
   ping:
     runs-on: ubuntu-latest
@@ -19,7 +25,10 @@ jobs:
           sparse-checkout: static/config.js
           sparse-checkout-cone-mode: false
       - name: Read one tree from the database
+        env:
+          TEST_ALERT: ${{ inputs.test_alert }}
         run: |
+          if [ "$TEST_ALERT" = true ]; then echo "::error::Test of the alert issue: no request was sent."; exit 1; fi
           url=$(sed -n "s/.*supabaseUrl: *'\([^']*\)'.*/\1/p" static/config.js)
           key=$(sed -n "s/.*publishableKey: *'\([^']*\)'.*/\1/p" static/config.js)
           test -n "$url" && test -n "$key" || { echo "No Supabase settings in static/config.js"; exit 1; }
@@ -31,3 +40,39 @@ jobs:
           cat body.json; echo
           echo "::error::The database did not answer. If the Supabase project is paused, restore it in the Supabase dashboard."
           exit 1
+      # One open alert at a time: a new failure adds a comment to it, and the
+      # next run that reaches the database closes it.
+      - name: Open or update the alert issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TEST_ALERT: ${{ inputs.test_alert }}
+        run: |
+          title="Database not answering: restore it in Supabase"
+          if [ "$TEST_ALERT" = true ]; then RUN="$RUN (test run: nothing is wrong, run the workflow again normally to close this)"; fi
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still not answering on $(date -u '+%d %b %Y %H:%M') UTC. Run: $RUN"
+          else
+            gh issue create --title "$title" --assignee "${{ github.repository_owner }}" --body "The keep-alive check could not read the FindMyTree database. If the free Supabase project has paused, the app still opens, but sign-in, sync, reports and phone alerts have stopped.
+
+          **What to do**
+          1. Sign in at supabase.com and open the FindMyTree project.
+          2. If it says the project is paused, choose **Restore project** and wait a few minutes.
+          3. Open the app, sign in, and check that recent trees and reports are there.
+          4. In GitHub, go to Actions › Keep database awake › Run workflow. When it passes, this issue closes by itself.
+
+          Failed run: $RUN"
+          fi
+      - name: Close the alert issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Database not answering: restore it in Supabase"
+          for n in $(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "The database is answering again. Closed by the keep-alive check."
+          done
