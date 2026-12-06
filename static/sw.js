@@ -1,15 +1,18 @@
 // FindMyTree service worker — self-updating, no version number to bump.
 //
-// The app shell opens instantly from one fixed-name cache. After every launch
-// (and whenever the app returns to the foreground) the page posts "check":
-// every shell file is re-fetched past the HTTP cache and compared byte-for-byte
-// with the saved copy. If anything changed, the whole new shell is stored at
-// once and every open window is sent "updated" so it can offer a refresh.
+// The app shell opens instantly from the saved copy. After every launch (and
+// whenever the app returns to the foreground) the page posts "check": every
+// shell file is re-fetched past the HTTP cache and compared byte-for-byte with
+// the saved copy. If anything changed, the new shell is saved in full into a
+// cache of its own, and only then made the live copy by rewriting one small
+// pointer entry. A failed download or a full disk therefore never mixes new
+// files with old ones. Open windows are then offered a refresh.
 //
 // Only the application shell is cached. Map tiles, Auth/API traffic and other
 // origins are never touched here.
 const CACHE_PREFIX='findmytree-shell-'; // only caches with this prefix are ever deleted
-const CACHE='findmytree-shell';         // fixed: never changes between deploys
+const CACHE='findmytree-shell';         // fixed name: holds the pointer (and, on older installs, the shell itself)
+const POINTER='./__live-shell';         // in CACHE: the name of the cache holding the live shell
 const INDEX='./index.html';
 const SHELL=[INDEX,'./style.css','./i18n-phrases.js','./i18n.js','./app.js','./config.js','./backend.js','./storage.js','./districts.js','./location.js','./pwa.js','./manifest.webmanifest',
  './icons/icon.svg','./icons/favicon-32.png','./icons/apple-touch-icon.png','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png',
@@ -18,6 +21,30 @@ const SHELL=[INDEX,'./style.css','./i18n-phrases.js','./i18n.js','./app.js','./c
 const abs=path=>new URL(path,self.registration.scope).href;
 const shellPaths=new Set(SHELL.map(f=>new URL(abs(f)).pathname));
 const scopePath=new URL(self.registration.scope).pathname;
+
+// Each saved shell lives in its own cache, named by a fixed-width timestamp so
+// that names sort by age. During a worker update two copies of this worker can
+// each be saving a shell, so the pointer only ever moves to a newer copy, only
+// copies older than the live one are deleted, and a pointer left naming a
+// missing copy is repaired to the newest complete one.
+const VERSIONED=/^findmytree-shell-v[0-9a-z]{10}$/;
+const newName=()=>CACHE_PREFIX+'v'+Date.now().toString(36).padStart(10,'0');
+async function isComplete(cache){for(const f of SHELL)if(!await cache.match(abs(f)))return false;return true;}
+async function setPointer(name){await (await caches.open(CACHE)).put(abs(POINTER),new Response(name));}
+// The live shell's cache name, read from the pointer every time (another copy
+// of this worker may have switched it). Older installs kept the shell in CACHE
+// itself and have no pointer yet: that copy stays live until the first update.
+async function liveName(){
+ const p=await (await caches.open(CACHE)).match(abs(POINTER));if(!p)return CACHE;
+ const name=await p.text();if(await caches.has(name))return name;
+ const saved=(await caches.keys()).filter(n=>VERSIONED.test(n)).sort().reverse();
+ for(const n of saved)if(await isComplete(await caches.open(n))){await setPointer(n);return n;}
+ await (await caches.open(CACHE)).delete(abs(POINTER));return CACHE;
+}
+async function live(){return caches.open(await liveName());}
+// Delete this app's caches older than the live one (including the old
+// hash-versioned ones). A newer one may be another worker's update in progress.
+async function prune(keep){for(const n of await caches.keys())if(n.startsWith(CACHE_PREFIX)&&n!==keep&&!(VERSIONED.test(n)&&VERSIONED.test(keep)&&n>keep))await caches.delete(n);}
 
 function sameBytes(a,b){if(a.byteLength!==b.byteLength)return false;const x=new Uint8Array(a),y=new Uint8Array(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true;}
 
@@ -32,11 +59,22 @@ function refreshShell(){
  running=(async()=>{
   try{
    const fresh=await Promise.all(SHELL.map(async f=>{const res=await fetch(abs(f),{cache:'no-cache'});if(!res.ok)throw Error(f+': HTTP '+res.status);return [abs(f),res];}));
-   const cache=await caches.open(CACHE);let hadCopy=false,changed=false;
+   const cache=await live();let hadCopy=false,changed=false;
    for(const [url,res] of fresh){const old=await cache.match(url);if(!old){changed=true;continue;}hadCopy=true;if(!changed&&!sameBytes(await old.arrayBuffer(),await res.clone().arrayBuffer()))changed=true;}
    if(!changed)return 'same';
-   await Promise.all(fresh.map(([url,res])=>cache.put(url,res)));
+   // Save the new shell beside the live one; switch only once every file is in.
+   const name=newName();
+   try{
+    const next=await caches.open(name);
+    for(const [url,res] of fresh)await next.put(url,res);
+    if(!await isComplete(next))throw Error('incomplete');
+   }catch(e){await caches.delete(name).catch(()=>{});throw e;}
+   // Another copy of this worker may have switched to a newer shell meanwhile.
+   const now=await liveName();
+   if(VERSIONED.test(now)&&now>name){await caches.delete(name);memo=null;return 'same';}
+   await setPointer(name); // the switch: one entry
    memo=null;
+   await prune(name).catch(()=>{});
    return hadCopy?'updated':'new';
   }catch{return 'failed';}
   finally{running=null;}
@@ -47,7 +85,7 @@ function refreshShell(){
 // Install only succeeds once every shell file is saved. Otherwise the browser
 // keeps the previous worker and its cache, so a weak connection during an
 // update never leaves the phone without its offline app.
-async function complete(){const cache=await caches.open(CACHE);for(const f of SHELL)if(!await cache.match(abs(f)))return false;return true;}
+async function complete(){return isComplete(await live());}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  // The cache name is shared with the running worker, so check the download itself too.
  if(await refreshShell()==='failed'||!await complete())throw Error('App files could not all be saved; keeping the previous version.');
@@ -58,7 +96,10 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 // Storage is shared by every project on <user>.github.io, so never touch
 // caches without our prefix.
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const name of await caches.keys())if(name.startsWith(CACHE_PREFIX)&&name!==CACHE)await caches.delete(name);
+ const keep=await liveName();
+ await prune(keep);
+ // Once a pointer exists, shell files left in CACHE by an older install are unused.
+ if(keep!==CACHE){const c=await caches.open(CACHE);for(const f of SHELL)await c.delete(abs(f));}
  await self.clients.claim();
 })()));
 
@@ -72,13 +113,13 @@ self.addEventListener('fetch',event=>{
  const key=isAppPage?abs(INDEX):url.origin+url.pathname;
  event.respondWith((async()=>{
   // Only our own cache: never an answer from another app's (or an old) cache.
-  const cached=await (await caches.open(CACHE)).match(key,{ignoreSearch:true});
+  const cache=await live(),cached=await cache.match(key,{ignoreSearch:true});
   // Remember which version each page was opened with, so it can be told
   // later whether a newer one has been saved since.
   if(isAppPage&&event.resultingClientId)remember(event.resultingClientId,cached?await version():'network');
   if(cached)return cached;
   const res=await fetch(req);
-  if(res.ok&&res.type==='basic'){const copy=res.clone();caches.open(CACHE).then(c=>c.put(key,copy)).then(()=>{memo=null;});}
+  if(res.ok&&res.type==='basic'){const copy=res.clone();cache.put(key,copy).then(()=>{memo=null;},()=>{});}
   return res;
  })());
 });
@@ -88,7 +129,7 @@ self.addEventListener('fetch',event=>{
 let memo=null;
 function version(){
  if(!memo)memo=(async()=>{
-  const cache=await caches.open(CACHE),parts=[];
+  const cache=await live(),parts=[];
   for(const f of SHELL){const res=await cache.match(abs(f));if(!res)return '';parts.push(new Uint8Array(await crypto.subtle.digest('SHA-256',await res.arrayBuffer())));}
   const all=new Uint8Array(parts.length*32);parts.forEach((h,i)=>all.set(h,i*32));
   const hash=await crypto.subtle.digest('SHA-256',all);

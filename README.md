@@ -155,7 +155,7 @@ node tests/browser/quick-register.cjs
 node tests/browser/community.cjs
 ```
 
-The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. `update.cjs` checks the self-updating service worker: update notice after a deploy, Refresh, dismissal, old-cache clean-up and loading offline or during a server error. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.
+The browser suite uses a simulated API and real IndexedDB/service workers to test offline reloads, photos, linked inspection upload order, lost acknowledgements, rejected-upload retention and retry. `update.cjs` checks the self-updating service worker: update notice after a deploy, Refresh, dismissal, old-cache clean-up, an update that breaks part-way through saving (the saved app must stay entirely the old version: each update is saved into a cache of its own and only then made live), and loading offline or during a server error. The policy suite also checks that hiding a tree hides its observation notes and photos. The PostgreSQL policy suite separately verifies the real upload RPC’s idempotency and condition ordering. Set `CHROMIUM_PATH` to use an installed Chromium binary.
 
 ## Reporting anywhere and finding your location
 
