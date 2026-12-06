@@ -212,6 +212,8 @@ html{touch-action:manipulation}
 @media(min-width:701px){dialog.human-check{max-width:380px}}dialog.human-check{text-align:center}dialog.human-check .human-title{font-size:16px;font-weight:700;margin:0 0 10px}dialog.human-check .human-widget{display:flex;justify-content:center;min-height:70px;margin:14px 0}dialog.human-check .human-cancel{border:1px solid #d9e1d6;background:#fff;color:#3f5748;border-radius:7px;padding:10px 18px}
 /* Feedback inbox */
 .feedback-item .feedback-message{white-space:pre-wrap;font-size:14px}.feedback-reply{justify-content:flex-start}.report-actions{justify-content:flex-start;margin:8px 0 16px}.report-actions a{display:inline-block;text-decoration:none}.feedback-reply{align-items:center}.feedback-reply a{display:inline-block;text-decoration:none}.feedback-reply a.link{text-decoration:underline}.feedback-delete{margin-top:8px}.link.danger{color:#a94030}
+/* Desktop menu: a small gap between your own tree work and the inboxes */
+@media(min-width:701px){.sidebar .nav[data-view="reports"]{margin-top:14px}}
 /* BEGIN generated: daylight */
 @media(max-width:700px){
 .brand small{font-size:12px}
