@@ -609,4 +609,77 @@ end $$;
 reset role;
 do $$ begin if length(coalesce(ft_private.setting('push_poke_secret'),''))<32 then raise exception 'No poke secret'; end if; end $$;
 do $$ begin if exists(select 1 from ft_private.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/admin4') then raise exception 'Expired subscription kept'; end if; end $$;
+-- Editing tree records: administrators any tree; council staff their council's
+-- trees and community trees in their state; everything logged.
+reset role;
+insert into auth.users(id) values ('e1000000-0000-0000-0000-000000000001'),('e1000000-0000-0000-0000-000000000002'),('e1000000-0000-0000-0000-000000000003'),('e1000000-0000-0000-0000-000000000004');
+insert into public.ft_admins values ('e1000000-0000-0000-0000-000000000001');
+insert into public.ft_authorities(id,name,state) values ('e2000000-0000-0000-0000-000000000001','Edit Council Pahang','Pahang'),('e2000000-0000-0000-0000-000000000002','Edit Council Selangor','Selangor'),('e2000000-0000-0000-0000-000000000003','Edit Council Pahang 2','Pahang');
+insert into public.ft_memberships values ('e1000000-0000-0000-0000-000000000002','e2000000-0000-0000-0000-000000000001'),('e1000000-0000-0000-0000-000000000003','e2000000-0000-0000-0000-000000000002');
+insert into public.ft_trees(id,authority_id,created_by,lat,lng,condition,data) values
+ ('e3000000-0000-0000-0000-000000000001',null,'e1000000-0000-0000-0000-000000000004',3.4,102.4,'Healthy','{"district":"Bera","town":"Taman Sri Triang","state":"Pahang","road":"Not recorded","landmark":"Not recorded"}'),
+ ('e3000000-0000-0000-0000-000000000002','e2000000-0000-0000-0000-000000000002','e1000000-0000-0000-0000-000000000003',3.1,101.5,'Healthy','{"district":"Petaling","town":"Petaling","state":"Selangor","road":"Not recorded","landmark":"Not recorded"}');
+insert into public.ft_reports(id,authority_id,tree_id,lat,lng,data) values ('e4000000-0000-0000-0000-000000000001',null,'e3000000-0000-0000-0000-000000000001',3.4,102.4,'{"problem":"Leaning tree","road":"Not recorded","landmark":"Not recorded","description":"Leaning over the road","district":"Bera","state":"Pahang"}');
+set local role authenticated;
+-- A signed-in member of the public cannot edit.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000004';
+do $$ begin
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{"road":"Jalan X"}'); raise exception 'Public user edited a tree';
+ exception when raise_exception then if sqlerrm like 'Public user%' then raise; end if; end;
+ if exists(select 1 from public.ft_tree_edits) then raise exception 'Public user reads edit log'; end if;
+end $$;
+-- Selangor staff: not a Pahang community tree; yes their own tree, but not another state or council.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000003';
+do $$ begin
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{"road":"Jalan X"}'); raise exception 'Other state staff edited a community tree';
+ exception when raise_exception then if sqlerrm like 'Other state%' then raise; end if; end;
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"road":" Jalan Templer ","landmark":"Beside bus stop","species":""}');
+ if (select data->>'road' from public.ft_trees where id='e3000000-0000-0000-0000-000000000002')<>'Jalan Templer' then raise exception 'Road not saved trimmed'; end if;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"state":"Pahang"}'); raise exception 'Moved a tree outside its council state';
+ exception when raise_exception then if sqlerrm like 'Moved%' then raise; end if; end;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{}','e2000000-0000-0000-0000-000000000001'); raise exception 'Staff moved a tree to another council';
+ exception when raise_exception then if sqlerrm like 'Staff moved%' then raise; end if; end;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"lat":"1"}'); raise exception 'Edited a protected field';
+ exception when raise_exception then if sqlerrm like 'Edited%' then raise; end if; end;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"road":7}'); raise exception 'Saved a non-text value';
+ exception when raise_exception then if sqlerrm like 'Saved%' then raise; end if; end;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"district":" "}'); raise exception 'Cleared the district';
+ exception when raise_exception then if sqlerrm like 'Cleared%' then raise; end if; end;
+ if (select count(*) from public.ft_tree_edits)<>1 then raise exception 'Edit not logged once'; end if;
+ if (select changes from public.ft_tree_edits)<>'{"road":{"from":null,"to":"Jalan Templer"},"landmark":{"from":null,"to":"Beside bus stop"}}'::jsonb then raise exception 'Wrong log: %',(select changes from public.ft_tree_edits); end if;
+ -- Nothing changed: nothing logged.
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"road":"Jalan Templer"}');
+ if (select count(*) from public.ft_tree_edits)<>1 then raise exception 'Empty edit logged'; end if;
+end $$;
+-- Pahang staff fill in the community tree and take it over in one step.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000002';
+do $$ begin
+ if exists(select 1 from public.ft_tree_edits) then raise exception 'Staff read another council''s edit log'; end if;
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{}','e2000000-0000-0000-0000-000000000003'); raise exception 'Staff gave a tree to a council they are not in';
+ exception when raise_exception then if sqlerrm like 'Staff gave%' then raise; end if; end;
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{"road":"Jalan Besar","landmark":"Opposite the mosque"}','e2000000-0000-0000-0000-000000000001');
+ if (select authority_id from public.ft_trees where id='e3000000-0000-0000-0000-000000000001')<>'e2000000-0000-0000-0000-000000000001' then raise exception 'Council not set'; end if;
+ if (select authority_id from public.ft_reports where id='e4000000-0000-0000-0000-000000000001')<>'e2000000-0000-0000-0000-000000000001' then raise exception 'Report did not follow the tree'; end if;
+ if (select changes->'council'->>'to' from public.ft_tree_edits where tree_id='e3000000-0000-0000-0000-000000000001')<>'Edit Council Pahang' then raise exception 'Council change not logged'; end if;
+end $$;
+-- An administrator moves a tree between councils (same state) and edits any tree.
+set local request.jwt.claim.sub='e1000000-0000-0000-0000-000000000001';
+do $$ begin
+ begin perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{}','e2000000-0000-0000-0000-000000000002'); raise exception 'Admin gave a Pahang tree to Selangor';
+ exception when raise_exception then if sqlerrm like 'Admin gave%' then raise; end if; end;
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000001','{"planted":"2024"}','e2000000-0000-0000-0000-000000000003');
+ if (select authority_id from public.ft_reports where id='e4000000-0000-0000-0000-000000000001')<>'e2000000-0000-0000-0000-000000000003' then raise exception 'Report did not move with the tree'; end if;
+ -- Changing state and council together is checked against the final pair.
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"state":"Pahang","district":"Bera"}','e2000000-0000-0000-0000-000000000001');
+ -- Clearing road and town keeps the record valid.
+ perform public.ft_edit_tree('e3000000-0000-0000-0000-000000000002','{"road":"","town":""}');
+ if (select data->>'road'||'/'||(data->>'town') from public.ft_trees where id='e3000000-0000-0000-0000-000000000002')<>'Not recorded/Bera' then raise exception 'Cleared fields not filled in'; end if;
+ if (select count(*) from public.ft_tree_edits)<>5 then raise exception 'Admin does not see every edit'; end if;
+end $$;
+-- The log is read-only to everyone signed in.
+do $$ begin
+ begin delete from public.ft_tree_edits; raise exception 'Edit log deleted';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 rollback;

@@ -19,6 +19,7 @@ if(window.cloudEnabled){
     async login(){const response=await fetch(config.supabaseUrl+'/auth/v1/settings',{headers:{apikey:config.publishableKey}});if(!response.ok)throw Error('Unable to check sign-in service. Please try again.');if(!(await response.json()).external?.google)throw Error('Google sign-in is awaiting administrator configuration. Please contact the FindMyTree administrator.');unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}}));},
     status(){return {signedIn:Boolean(session),isAdmin,isStaff:memberships.length>0,email:session?.user.email,fullName:session?.user.user_metadata?.full_name||'',userId:session?.user.id};},
     async claimTree(id,authorityId){unwrap(await client.rpc('ft_claim_tree',{p_tree_id:id,p_authority_id:authorityId}));},
+    async editTree(id,details,authorityId=null){unwrap(await client.rpc('ft_edit_tree',{p_tree_id:id,p_details:details,p_authority_id:authorityId}));},
     async setHidden(id,hidden){unwrap(await client.rpc('ft_set_tree_hidden',{p_tree_id:id,p_hidden:hidden}));},
     async reviewPlanting(treeId,acknowledge,note){return unwrap(await client.rpc('ft_review_planting',{p_tree_id:treeId,p_acknowledge:acknowledge,p_note:note||''}));},
     async setNickname(treeId,nickname){unwrap(await client.rpc('ft_set_nickname',{p_tree_id:treeId,p_nickname:nickname}));},

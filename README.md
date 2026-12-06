@@ -73,6 +73,7 @@ Anyone who signs in with Google can map trees and add observations, anywhere. A 
 - Trees mapped without a council are **Community recorded**. Their records and observations are public, like every tree record.
 - Approved council staff can still file trees under their council (**Council: …**). Council inspection notes stay visible only to that council.
 - When a council joins, its staff open a community tree and choose **Take over for …**. The council then manages the record, its observations and its reports.
+- **Edit details** fills in or corrects a tree record (road, landmark, town, district, state, species, planting date). Administrators can edit any tree and choose or change the council looking after it; council staff can edit their council's trees and community trees in their state, and take those over from the same form. Every change is logged with who made it and when.
 - Reports about council trees go to that council. Every other report is handled by FindMyTree administrators. If no council-managed tree is within 2 km, the reporter is told: *"Report recorded, but no council is assigned to this area yet. This report will be handled by a FindMyTree administrator."*
 - Each tree page shows a public summary of its reports (problem, date, status, who handles it). Descriptions and photos stay private.
 - Anyone can flag a record with **Record is wrong / duplicate**. Administrators can **Hide this record** from the public and show it again later.
