@@ -42,6 +42,14 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
   assert.equal(await page.locator('#assignReportForm select').inputValue(),'97b22847-0000-0000-0000-00000000c0de','current council chosen');
   await page.getByRole('button',{name:'Change council'}).waitFor();
   if(process.env.SHOT)await page.locator('#modal').screenshot({path:process.env.SHOT});
+  // Another administrator adds a council and assigns the report: after a refresh
+  // this page shows that council's name and has it chosen.
+  authorities.push({id:'97b22847-0000-0000-0000-0000000000aa',name:'Majlis Bandaraya Shah Alam',state:'Selangor'});report.authority_id='97b22847-0000-0000-0000-0000000000aa';
+  await page.getByRole('button',{name:'Close dialog'}).click();
+  await page.locator('#refreshRecords').click();
+  await page.locator('.record').filter({hasText:'Leaning tree'}).click();
+  await page.getByText('Assigned to Majlis Bandaraya Shah Alam').waitFor();
+  assert.equal(await page.locator('#assignReportForm select').inputValue(),'97b22847-0000-0000-0000-0000000000aa','council from another administrator chosen');
   assert.deepEqual(calls[1],['assign',{p_report_id:report.id,p_authority_id:'97b22847-0000-0000-0000-00000000c0de'}]);
   await page.getByRole('button',{name:'Close dialog'}).click();
 

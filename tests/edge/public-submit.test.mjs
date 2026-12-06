@@ -64,6 +64,24 @@ k = fake({ db: { status: 400, body: { message: 'Too many submissions in the last
 r = await handle(post(report), env, k.f);
 assert.equal(r.status, 400); assert.match((await r.json()).error, /Too many submissions/);
 
+// A passed check earns a 10-minute pass for the same connection: no second check.
+const T0 = 1_800_000_000_000;
+k = fake(); r = await handle(post(report), env, k.f, T0);
+const { pass } = await r.json(); assert.match(pass, /^\d{13}\.[0-9a-f]{64}$/);
+const { token: _t, ...noToken } = report;
+k = fake(); r = await handle(post({ ...noToken, pass }), env, k.f, T0 + 5 * 60 * 1000);
+assert.equal(r.status, 200); assert.equal(k.calls.length, 1, 'database only: Cloudflare not asked again'); assert.equal((await r.json()).pass, pass);
+// ...but not after 10 minutes, not from another connection, and not if altered.
+for (const [p, when, ip] of [[pass, T0 + 11 * 60 * 1000, '203.0.113.9'], [pass, T0 + 60000, '198.51.100.7'], [pass.slice(0, -1) + (pass.endsWith('0') ? '1' : '0'), T0 + 60000, '203.0.113.9'], [(T0 + 9 * 60 * 1000) + '.' + pass.split('.')[1], T0 + 60000, '203.0.113.9']]) {
+  k = fake(); r = await handle(post({ ...noToken, pass: p }, { 'cf-connecting-ip': ip }), env, k.f, when);
+  assert.equal(r.status, 403, 'pass refused'); assert.equal(k.calls.length, 0);
+}
+// A different server key cannot make or read passes.
+k = fake(); r = await handle(post({ ...noToken, pass }), { ...env, SUPABASE_SERVICE_ROLE_KEY: 'other' }, k.f, T0 + 60000); assert.equal(r.status, 403);
+// A refused record still hands back the pass, so a retry needs no new check.
+k = fake({ db: { status: 400, body: { message: 'Too many submissions in the last hour.' } } });
+r = await handle(post(report), env, k.f, T0); assert.match((await r.json()).pass, /^\d{13}\./);
+
 // Bad requests
 for (const bad of [{ kind: 'trees', token: 'tok', record: {} }, { kind: 'feedback', token: 'tok', record: { message: ' ' } }, { kind: 'report', token: 'tok', record: { p_data: {} } }]) {
   k = fake(); r = await handle(post(bad), env, k.f); assert.equal(r.status, 400); assert.equal(k.calls.length, bad.kind === 'trees' ? 0 : 1);

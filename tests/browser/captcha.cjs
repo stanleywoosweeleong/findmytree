@@ -32,6 +32,8 @@ async function open(browser,{user,siteKey=true,lang}={}){
  await page.goto(URL_);await page.locator('#list .record').first().waitFor();
  return {page,calls,fn,errors,context,setReply:r=>{reply=r;},loads:()=>scriptLoads};
 }
+// Close the report's confirmation once it has replaced the form.
+const shut=async page=>{for(let i=0;i<50&&await page.evaluate(()=>Boolean(document.querySelector('#entryForm')));i++)await page.waitForTimeout(100);await page.evaluate(()=>{const m=document.querySelector('#modal');if(m?.open)m.close();});};
 const until=async(page,f,what)=>{for(let i=0;i<100;i++){if(await f())return;await page.waitForTimeout(100);}throw Error('Timed out: '+what);};
 const items=page=>page.evaluate(async()=>(await window.fieldOffline.state()).items);
 async function report(page,text){
@@ -129,6 +131,39 @@ async function report(page,text){
   await until(o.page,async()=>o.calls.some(c=>c[0]==='ft_sync_record'),'direct sync');
   assert.equal(o.fn.length,0);assert.equal(o.loads(),0);
   await o.context.close();
+  // 7. One check covers about ten minutes: the server's pass is reused, saved
+  //    reports go up in the background without a dialog, and Escape after
+  //    "Checked" no longer cancels sending.
+  const q=await open(browser);
+  const PASS=String(Date.now()+600000)+'.'+'f'.repeat(64);
+  q.setReply({status:200,json:{ok:true,pass:PASS}});
+  await report(q.page,'First with check');
+  await q.page.locator('dialog.human-check').getByText('✓ Checked — sending…').waitFor();
+  await q.page.keyboard.press('Escape');
+  await until(q.page,async()=>(await items(q.page)).some(i=>i.status==='synced'),'sent despite Escape after the check passed');
+  assert.equal(q.fn[0].body.token,'token-1');
+  await shut(q.page);
+  const before=await q.page.evaluate(()=>window.tsRenders);
+  await q.context.setOffline(true);
+  await report(q.page,'Saved offline one');await shut(q.page);
+  await report(q.page,'Saved offline two');await shut(q.page);
+  await q.context.setOffline(false);await q.page.evaluate(()=>dispatchEvent(new Event('online')));
+  await until(q.page,async()=>(await items(q.page)).filter(i=>i.status==='synced').length===3,'saved reports sent with the pass');
+  assert.equal(await q.page.evaluate(()=>window.tsRenders),before,'no new check while the pass is valid');
+  assert.deepEqual(q.fn.slice(1).map(f=>[f.body.pass,f.body.token]),[[PASS,undefined],[PASS,undefined]]);
+  // An expired or refused pass: background uploads wait, a new report asks again.
+  q.setReply({status:403,json:{error:'The person check did not pass. Please try again.',code:'captcha'}});
+  await q.context.setOffline(true);await report(q.page,'Pass refused');await shut(q.page);
+  await q.context.setOffline(false);await q.page.evaluate(()=>dispatchEvent(new Event('online')));
+  await until(q.page,async()=>(await items(q.page)).some(i=>i.status==='attention'),'waits for a check');
+  assert.match((await items(q.page)).find(i=>i.status==='attention').error,/needs a quick person check/);
+  assert.equal(await q.page.evaluate(()=>window.tsRenders),before,'background upload did not open the check');
+  q.setReply({status:200,json:{ok:true,pass:PASS}});
+  const waiting=(await items(q.page)).find(i=>i.status==='attention').id;
+  await q.page.evaluate(i=>window.fieldOffline.retry(i),waiting);
+  await until(q.page,async()=>(await items(q.page)).every(i=>i.status==='synced'),'sent after Retry with a new check');
+  assert.equal(await q.page.evaluate(()=>window.tsRenders),before+1,'Retry asked once');
+  assert.deepEqual(q.errors,[]);await q.context.close();
   console.log('captcha tests passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

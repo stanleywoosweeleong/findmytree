@@ -2,9 +2,11 @@
 //
 // GET  -> {publicKey}: the key a phone needs to subscribe. Created on first use
 //         and kept in the database (ft_push_keys), so no secret is set by hand.
-// POST -> sends whatever the database has queued (ft_push_take) and forgets
-//         subscriptions the phone's push service says are gone. The database
-//         calls this after queuing; calling it again only empties the queue.
+// POST -> sends whatever the database has queued (ft_push_take), marks what was
+//         delivered (ft_push_done) and forgets phones that are gone. Only the
+//         database may ask: its call carries a secret (x-ft-poke) kept with the
+//         keys. Undelivered alerts (push service busy) stay queued; the database
+//         asks again a minute later (pg_cron), up to six tries in a day.
 //
 // Messages are encrypted for each phone (RFC 8291, aes128gcm) and signed with
 // the app's key (VAPID, RFC 8292), using only WebCrypto, so Node can test it.
@@ -97,33 +99,53 @@ async function rpc(env, fetchImpl, name, args = {}) {
   return res.status === 204 ? null : res.json();
 }
 
+// Kept in memory while this copy of the function runs, so calls from outside
+// do not reach the database each time.
+let cached = null;
 async function keys(env, fetchImpl) {
+  if (cached) return cached;
   let [row] = await rpc(env, fetchImpl, 'ft_push_keys');
   if (!row?.public_key) { const fresh = await newKeys(); [row] = await rpc(env, fetchImpl, 'ft_push_keys', { p_public: fresh.publicKey, p_private: fresh.privateKey }); }
-  return { publicKey: row.public_key, privateKey: row.private_key };
+  return (cached = { publicKey: row.public_key, privateKey: row.private_key, poke: row.poke_secret || '' });
 }
+export const forgetCachedKeys = () => { cached = null; };
+
+// Real browser push services only (the database checks the same when saving).
+export const pushHostOk = endpoint => /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//.test(endpoint);
+const sameText = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
 export async function handle(req, env, fetchImpl = fetch) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return reply(503, { error: 'Notifications are not set up.' });
   try {
+    if (req.method !== 'GET' && req.method !== 'POST') return reply(405, { error: 'Use GET or POST.' });
+    const poke = req.headers.get('x-ft-poke') || '';
+    if (req.method === 'POST' && !poke) return reply(401, { error: 'Not allowed.' });
     const k = await keys(env, fetchImpl);
     if (req.method === 'GET') return reply(200, { publicKey: k.publicKey });
-    if (req.method !== 'POST') return reply(405, { error: 'Use GET or POST.' });
+    if (!k.poke || !sameText(poke, k.poke)) return reply(401, { error: 'Not allowed.' });
     const rows = await rpc(env, fetchImpl, 'ft_push_take') || [];
-    const gone = [];
-    let sent = 0;
+    const done = [], gone = [];
+    let sent = 0, retry = 0;
     await Promise.allSettled(rows.map(async r => {
-      const body = await encrypt(JSON.stringify(localize(r.payload, r.lang)), r.p256dh, r.auth);
-      const res = await fetchImpl(r.endpoint, { method: 'POST', body, headers: {
-        authorization: await vapidHeader(r.endpoint, k), 'content-encoding': 'aes128gcm',
-        'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high' } });
-      if (res.status === 404 || res.status === 410) gone.push(r.endpoint);
-      else if (res.ok) sent++;
-      else console.log('push refused', res.status, new URL(r.endpoint).host, await res.text().catch(() => ''));
+      if (!pushHostOk(r.endpoint)) { console.log('push skipped: not a push service', r.endpoint.slice(0, 60)); gone.push(r.endpoint); return; }
+      let body;
+      try { body = await encrypt(JSON.stringify(localize(r.payload, r.lang)), r.p256dh, r.auth); }
+      catch (e) { console.log('push skipped: unusable phone keys', new URL(r.endpoint).host, e.message); gone.push(r.endpoint); return; }
+      let res;
+      try {
+        res = await fetchImpl(r.endpoint, { method: 'POST', body, headers: {
+          authorization: await vapidHeader(r.endpoint, k), 'content-encoding': 'aes128gcm',
+          'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high' } });
+      } catch (e) { retry++; console.log('push will retry: no answer', new URL(r.endpoint).host, e.message); return; }
+      if (res.ok) { sent++; done.push(r.id); }
+      else if (res.status === 404 || res.status === 410) gone.push(r.endpoint);
+      else if (res.status === 429 || res.status >= 500) { retry++; console.log('push will retry', res.status, new URL(r.endpoint).host); }
+      else { done.push(r.id); console.log('push refused', res.status, new URL(r.endpoint).host, await res.text().catch(() => '')); }
     }));
-    if (gone.length) await rpc(env, fetchImpl, 'ft_push_forget', { p_endpoints: gone });
-    return reply(200, { sent, gone: gone.length, queued: rows.length });
+    if (done.length) await rpc(env, fetchImpl, 'ft_push_done', { p_ids: done });
+    if (gone.length) await rpc(env, fetchImpl, 'ft_push_forget', { p_endpoints: [...new Set(gone)] });
+    return reply(200, { sent, gone: new Set(gone).size, retry, queued: rows.length });
   } catch (e) {
     console.log('push-notify failed', e.message);
     return reply(502, { error: 'Could not send notifications.' });

@@ -497,23 +497,37 @@ set local role authenticated;
 set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000003';
 set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000003"}';
 do $$ begin
- begin perform public.ft_push_subscribe('https://push.example/m','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa'); raise exception 'Mapper subscribed';
+ begin perform public.ft_push_subscribe('https://fcm.googleapis.com/fcm/send/m','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa'); raise exception 'Mapper subscribed';
  exception when insufficient_privilege then null; end;
 end $$;
 set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000001';
 set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000001"}';
-select public.ft_push_subscribe('https://push.example/admin','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+select public.ft_push_subscribe('https://fcm.googleapis.com/fcm/send/admin','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
 set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000004';
 set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000004"}';
-select public.ft_push_subscribe('https://push.example/admin4','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
+select public.ft_push_subscribe('https://fcm.googleapis.com/fcm/send/admin4','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa');
 set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000002';
 set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000002"}';
-select public.ft_push_subscribe('https://push.example/staff','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa','ms');
+select public.ft_push_subscribe('https://fcm.googleapis.com/fcm/send/staff','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa','ms');
 reset role;
 -- Each phone keeps its language; an unknown one is read as English, and older apps (no language) get English.
+-- Only real push services; a device registered by one account cannot be taken by another.
+set local role authenticated;
+set local request.jwt.claim.sub='f3000000-0000-0000-0000-000000000004';
+set local request.jwt.claims='{"sub":"f3000000-0000-0000-0000-000000000004"}';
 do $$ begin
- if (select lang from ft_private.push_subscriptions where endpoint='https://push.example/staff')<>'ms' then raise exception 'Language not kept'; end if;
- if (select lang from ft_private.push_subscriptions where endpoint='https://push.example/admin')<>'en' then raise exception 'Default language not English'; end if;
+ begin perform public.ft_push_subscribe('https://evil.example/collect','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa'); raise exception 'Non-push endpoint accepted';
+ exception when check_violation then null; end;
+ begin perform public.ft_push_subscribe('https://fcm.googleapis.com.evil.example/x','BPpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp','aaaaaaaaaaaaaaaaaaaaaa'); raise exception 'Look-alike endpoint accepted';
+ exception when check_violation then null; end;
+ begin perform public.ft_push_subscribe('https://fcm.googleapis.com/fcm/send/staff','BPqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq','bbbbbbbbbbbbbbbbbbbbbb'); raise exception 'Another account took over a device';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin if (select user_id from ft_private.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/staff')<>'f3000000-0000-0000-0000-000000000002' then raise exception 'Device moved to another account'; end if; end $$;
+do $$ begin
+ if (select lang from ft_private.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/staff')<>'ms' then raise exception 'Language not kept'; end if;
+ if (select lang from ft_private.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/admin')<>'en' then raise exception 'Default language not English'; end if;
 end $$;
 -- 1. A public report without a council: both administrators, not the staff member.
 set local role anon;
@@ -552,13 +566,47 @@ do $$ begin
 end $$;
 reset role;
 grant execute on function public.ft_push_take() to service_role;
+grant execute on function public.ft_push_done(bigint[]) to service_role;
 set local role service_role;
 set local request.jwt.claims='{"role":"service_role"}';
 do $$ begin
- if (select count(*) from public.ft_push_take() where lang='en' and payload->>'kind'='feedback')<>2 then raise exception 'Queue not handed to the sender with languages'; end if;
- perform public.ft_push_forget(array['https://push.example/admin4']);
+ if (select count(*) from public.ft_push_take() where lang='en' and payload->>'kind'='feedback' and payload->>'tag' like 'feedback-%')<>2 then raise exception 'Queue not handed to the sender with languages'; end if;
+end $$;
+reset role;
+-- Taken alerts stay until done, and are not handed out again straight away.
+do $$ begin if (select count(*) from ft_private.push_outbox where taken_at is not null and attempts=1)<>2 then raise exception 'Taken alerts not kept'; end if; end $$;
+create temp table push_admin_ids as select id from ft_private.push_outbox where endpoint='https://fcm.googleapis.com/fcm/send/admin';
+grant select on push_admin_ids to service_role;
+set local role service_role;
+set local request.jwt.claims='{"role":"service_role"}';
+do $$ begin
+ if exists(select 1 from public.ft_push_take()) then raise exception 'Alert handed out twice at once'; end if;
+ perform public.ft_push_done(array(select id from push_admin_ids));
+end $$;
+reset role;
+-- The other one was not delivered (push service busy): it comes back after two minutes.
+update ft_private.push_outbox set taken_at=now()-interval '3 minutes';
+set local role service_role;
+set local request.jwt.claims='{"role":"service_role"}';
+do $$ begin if (select count(*) from public.ft_push_take())<>1 then raise exception 'Undelivered alert not retried'; end if; end $$;
+reset role;
+-- After six tries it is dropped.
+update ft_private.push_outbox set taken_at=now()-interval '3 minutes',attempts=6;
+set local role service_role;
+set local request.jwt.claims='{"role":"service_role"}';
+do $$ begin
+ if exists(select 1 from public.ft_push_take()) then raise exception 'Alert retried for ever'; end if;
+ perform public.ft_push_forget(array['https://fcm.googleapis.com/fcm/send/admin4']);
 end $$;
 reset role;
 do $$ begin if exists(select 1 from ft_private.push_outbox) then raise exception 'Queue not emptied'; end if; end $$;
-do $$ begin if exists(select 1 from ft_private.push_subscriptions where endpoint='https://push.example/admin4') then raise exception 'Expired subscription kept'; end if; end $$;
+-- Only the Edge Function marks alerts done; the poke carries the database's secret.
+set local role authenticated;
+do $$ begin
+ begin perform public.ft_push_done(array[1::bigint]); raise exception 'Signed-in user marked alerts done';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin if length(coalesce(ft_private.setting('push_poke_secret'),''))<32 then raise exception 'No poke secret'; end if; end $$;
+do $$ begin if exists(select 1 from ft_private.push_subscriptions where endpoint='https://fcm.googleapis.com/fcm/send/admin4') then raise exception 'Expired subscription kept'; end if; end $$;
 rollback;

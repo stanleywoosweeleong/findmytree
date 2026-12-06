@@ -10,9 +10,9 @@ const NOT_CHECKED='Not sent yet: it needs a quick person check. Open Sync status
 const networkError=e=>!navigator.onLine||/fetch|network|timeout|abort|load failed/i.test(e.message||'');
 export function installOffline(client,config={}){
  const db=createStore(),auth=window.cloudAuth,onlineApi=window.cloudApi,onlineInit=auth.init.bind(auth),onlineLogout=auth.logout.bind(auth);
- // When a visitor closes the person check, background syncs stop asking for ten
- // minutes; Retry or a new report asks again.
- let declinedAt=0;
+ // The person check is only opened when the visitor acts (a new report, Retry,
+ // Sync now); background uploads use a recent pass or wait. One check per run.
+ let askAgain=false;
  let syncing=false,shellReady=false,identityOffline=false,connectionLost=false,lastSync='';
  const owner=()=>auth.status().userId||null;
  const notify=()=>window.dispatchEvent(new Event('fieldqueuechange'));
@@ -46,7 +46,7 @@ export function installOffline(client,config={}){
   if(data&&['trees','inspections','reports'].includes(path)){
    if(path!=='reports'&&!owner())throw Error('Sign in with Google while online before mapping trees.');
    const item={id:crypto.randomUUID(),kind:path,data:structuredClone(data),owner:owner(),recordedAt:new Date().toISOString(),status:'pending',error:''};
-   await db.save(item);notify();if(path==='reports')declinedAt=0;void sync();return {id:item.id,queued:true};
+   await db.save(item);notify();void sync({ask:true});return {id:item.id,queued:true};
   }
   if(data){if(!navigator.onLine||identityOffline)throw Error('This action requires a connection. Field registrations, inspections and reports can be saved offline.');return onlineApi(path,data);}
   if(path==='staff')return {authenticated:Boolean(owner())};
@@ -62,9 +62,10 @@ export function installOffline(client,config={}){
   if(!cached&&path.startsWith('trees/')){const tree=((await db.get('trees'))||[]).find(t=>t.id===path.split('/')[1]);if(tree)cached={...tree,inspections:[],_historyUnavailable:true};}
   return overlay(path,cached);
  };
- async function sync(){
-  if(syncing||!navigator.onLine)return;
-  syncing=true;notify();
+ async function sync({ask=false}={}){
+  if(!navigator.onLine)return;
+  if(syncing){if(ask)askAgain=true;return;}
+  syncing=true;notify();let mayAsk=ask;
   const perform=async()=>{
    try{
     await onlineInit();await db.put('profile',auth.exportProfile());identityOffline=false;connectionLost=false;
@@ -73,9 +74,8 @@ export function installOffline(client,config={}){
      if(item.owner!==null&&item.owner!==owner())continue;
      if(item.kind==='inspections'||item.data.tree_id){const parent=(await db.entries()).find(i=>i.id===item.data.tree_id);if(parent&&parent.status!=='synced'){item.error='Waiting for its tree registration to sync.';await db.save(item);continue;}}
      const checked=item.kind==='reports'&&!owner()&&Boolean(config.turnstileSiteKey);
-     if(checked&&Date.now()-declinedAt<600000){item.status='attention';item.error=NOT_CHECKED;await db.save(item);notify();continue;}
      try{
-      if(checked)await publicSubmit(config,'report',{p_id:item.id,p_data:item.data,p_recorded_at:item.recordedAt});
+      if(checked)await publicSubmit(config,'report',{p_id:item.id,p_data:item.data,p_recorded_at:item.recordedAt},{ask:mayAsk});
       else{
        const {error}=await client.rpc('ft_sync_record',{p_id:item.id,p_kind:item.kind,p_data:item.data,p_recorded_at:item.recordedAt});
        if(error)throw Object.assign(Error(error.message),{code:error.code});
@@ -96,8 +96,8 @@ export function installOffline(client,config={}){
        if(!claim.error&&Array.isArray(claim.data)&&!claim.data.length)item.error='Tree uploaded, but your planting claim was not accepted. A claim needs a photo and GPS accurate to ±30 m. Open Help → Send feedback if you need help.';
       }
      }catch(e){
-      if(e.code==='declined'){declinedAt=Date.now();item.status='attention';item.error=NOT_CHECKED;}
-      else if(e.code==='captcha'){declinedAt=Date.now();item.status='attention';item.error=e.message;}
+      if(e.code==='declined'||e.code==='needs-check'){mayAsk=false;item.status='attention';item.error=NOT_CHECKED;}
+      else if(e.code==='captcha'){mayAsk=false;item.status='attention';item.error=e.message;}
       else{item.status=networkError(e)?'pending':'attention';item.error=networkError(e)?'Connection interrupted. Safe on this device; retry when connected.':e.message;if(networkError(e))connectionLost=true;}
      }
      await db.save(item);notify();if(connectionLost)break;
@@ -106,13 +106,13 @@ export function installOffline(client,config={}){
    }catch(e){connectionLost=networkError(e);for(const item of await mine()){if(item.status!=='synced'){item.error=networkError(e)?'Waiting for a connection.':`Sign in again with the original account to upload. ${e.message}`;await db.save(item);}}}
   };
   try{if(navigator.locks)await navigator.locks.request('findmytree-outbox',perform);else await perform();}
-  finally{syncing=false;notify();window.dispatchEvent(new Event('fieldsynccomplete'));}
+  finally{syncing=false;notify();window.dispatchEvent(new Event('fieldsynccomplete'));if(askAgain){askAgain=false;void sync({ask:true});}}
  }
  window.fieldOffline={
   sync,
   async state(){const hiddenPending=(await db.entries()).filter(i=>i.owner!==null&&i.owner!==owner()&&i.status!=='synced').length;return {hiddenPending,online:navigator.onLine&&!connectionLost,syncing,shellReady,identityOffline,lastSync,items:await mine()};},
   async export(){const contents={exportedAt:new Date().toISOString(),records:await mine()};const url=URL.createObjectURL(new Blob([JSON.stringify(contents,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='findmytree-field-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
-  async retry(id){declinedAt=0;const i=(await mine()).find(i=>i.id===id);if(i&&i.status!=='synced'){i.status='pending';i.error='';await db.save(i);}await sync();},
+  async retry(id){const i=(await mine()).find(i=>i.id===id);if(i&&i.status!=='synced'){i.status='pending';i.error='';await db.save(i);}await sync({ask:true});},
   async start(){
    await db.get('profile');
    if('serviceWorker' in navigator){try{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;shellReady=true;notify();}catch{shellReady=false;notify();}}

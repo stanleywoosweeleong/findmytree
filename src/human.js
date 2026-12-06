@@ -25,7 +25,8 @@ export async function humanCheck(siteKey){
   const finish=(ok,value)=>{if(done)return;done=true;clearTimeout(timer);try{if(id!==undefined)ts.remove(id);}catch{}dialog.close();dialog.remove();ok?resolve(value):reject(value);};
     const timer=setTimeout(()=>finish(false,fail('The person check took too long. Please try again.','unavailable')),120000);
   dialog.querySelector('.human-cancel').onclick=()=>finish(false,fail('Not sent: the person check was closed.','declined'));
-  dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false,fail('Not sent: the person check was closed.','declined'));});
+  // Escape/back after the check passed: keep going, the record is being sent.
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(dialog.classList.contains('passed'))return;finish(false,fail('Not sent: the person check was closed.','declined'));});
   // Shown at once (a hidden widget may not run); it closes by itself when the check passes.
   dialog.showModal();const shownAt=Date.now();
   try{
@@ -38,10 +39,30 @@ export async function humanCheck(siteKey){
   }catch{finish(false,fail('The person check could not load. Check your connection and try again.','unavailable'));}
  });
 }
+// A passed check earns a short pass from the server (10 minutes, this
+// connection), kept for this browser tab, so several saved reports and a
+// feedback message need one check. Without a valid pass, ask=false fails with
+// code 'needs-check' instead of opening the check (background uploads).
+const PASS_KEY='findmytree-check-pass';
+function storedPass(){try{const p=sessionStorage.getItem(PASS_KEY)||'';return Number(p.split('.')[0])>Date.now()+15000?p:'';}catch{return '';}}
+const keepPass=p=>{try{if(p)sessionStorage.setItem(PASS_KEY,p);else sessionStorage.removeItem(PASS_KEY);}catch{}};
+async function send(config,body){
+ const res=await fetch(config.supabaseUrl+'/functions/v1/public-submit',{method:'POST',headers:{'content-type':'application/json',apikey:config.publishableKey},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ let out={};try{out=await res.json();}catch{}
+ if(out.pass)keepPass(out.pass);
+ return {ok:res.ok,out};
+}
 // Sends a signed-out report or feedback through the "public-submit" function.
-export async function publicSubmit(config,kind,record){
+export async function publicSubmit(config,kind,record,{ask=true}={}){
+ const pass=storedPass();
+ if(pass){
+  const {ok,out}=await send(config,{kind,record,pass});
+  if(ok)return;
+  if(out.code!=='captcha')throw fail(out.error||'Could not send. Please try again.','refused');
+  keepPass('');
+ }
+ if(!ask)throw fail('Not sent yet: it needs a quick person check.','needs-check');
  const token=await humanCheck(config.turnstileSiteKey);
- const res=await fetch(config.supabaseUrl+'/functions/v1/public-submit',{method:'POST',headers:{'content-type':'application/json',apikey:config.publishableKey},body:JSON.stringify({kind,token,record}),signal:AbortSignal.timeout(20000)});
- let body={};try{body=await res.json();}catch{}
- if(!res.ok)throw fail(body.error||'Could not send. Please try again.',body.code==='captcha'?'captcha':'refused');
+ const {ok,out}=await send(config,{kind,token,record});
+ if(!ok)throw fail(out.error||'Could not send. Please try again.',out.code==='captcha'?'captcha':'refused');
 }

@@ -42,8 +42,8 @@ if(window.cloudEnabled){
   window.cloudApi=async function(path,data){
     if(!data){
       if(path==='staff')return {authenticated:await identity()};
-      if(path==='trees')return (await all('ft_trees')).map(flatten);
-      if(path==='reports')return (await all('ft_reports')).map(flatten);
+      // A council added elsewhere since this page loaded: fetch the list again so its name shows.
+      if(path==='trees'||path==='reports'){const rows=await all(path==='trees'?'ft_trees':'ft_reports');if(rows.some(r=>r.authority_id&&!authorities.some(a=>a.id===r.authority_id)))authorities=await all('ft_authorities');return rows.map(flatten);}
       if(path==='plantings'){if(!session)return [];return unwrap(await client.from('ft_plantings').select('tree_id,planter,planter_name,planted_on,status,review_note,acknowledged_by,reviewed_at,certificate_no,created').order('created',{ascending:false}).limit(1000));}
       if(path.startsWith('trees/')){const id=path.split('/')[1];const tree=unwrap(await client.from('ft_trees').select(treeColumns).eq('id',id).single());await identity();const [inspections,treeReports,planting]=await Promise.all([client.from('ft_inspections').select(inspectionColumns).eq('tree_id',id).order('created',{ascending:false}).then(unwrap),client.rpc('ft_tree_reports',{p_tree_id:id}).then(unwrap),client.rpc('ft_tree_planting',{p_tree_id:id}).then(unwrap)]);return {...flatten(tree),inspections,treeReports,planting:planting?.[0]||null};}
     }
