@@ -211,7 +211,7 @@ html{touch-action:manipulation}
 /* Person check (CAPTCHA) for signed-out reports and feedback */
 @media(min-width:701px){dialog.human-check{max-width:380px}}dialog.human-check{text-align:center}dialog.human-check .human-title{font-size:16px;font-weight:700;margin:0 0 10px}dialog.human-check .human-widget{display:flex;justify-content:center;min-height:70px;margin:14px 0}dialog.human-check .human-cancel{border:1px solid #d9e1d6;background:#fff;color:#3f5748;border-radius:7px;padding:10px 18px}
 /* Feedback inbox */
-.feedback-item .feedback-message{white-space:pre-wrap;font-size:14px}.feedback-reply{justify-content:flex-start}.feedback-reply a{display:inline-block;text-decoration:none}
+.feedback-item .feedback-message{white-space:pre-wrap;font-size:14px}.feedback-reply{justify-content:flex-start}.feedback-reply{align-items:center}.feedback-reply a{display:inline-block;text-decoration:none}.feedback-reply a.link{text-decoration:underline}.feedback-delete{margin-top:8px}.link.danger{color:#a94030}
 /* BEGIN generated: daylight */
 @media(max-width:700px){
 .brand small{font-size:12px}
@@ -296,6 +296,7 @@ label{font-size:14px}
 .setting legend{font-size:15px}
 .aa{font-size:15px}
 .feedback-item .feedback-message{font-size:15px}
+.link.danger{color:#933e2f}
 :root{font-weight:500;-webkit-text-size-adjust:100%}
 input,select,textarea,.filters input,.filters select{font-size:16px}
 ::placeholder{color:#5f7064;opacity:1}
@@ -447,6 +448,7 @@ html[data-theme="dark"] .setting-options input:checked+span{background:#97dabc;b
 html[data-theme="dark"] .setting-options input:focus-visible+span{outline:2px solid #97dabc}
 html[data-theme="dark"] .manage-list{border:1px solid #29322d}
 html[data-theme="dark"] dialog.human-check .human-cancel{border:1px solid #2f3a34;background:#151917;color:#9fbaa9}
+html[data-theme="dark"] .link.danger{color:#cd6454}
 @media(max-width:700px){html[data-theme="dark"] .workspace{color:#9caea3}}
 @media(max-width:700px){html[data-theme="dark"] .nav{color:#9caea3}}
 @media(max-width:700px){html[data-theme="dark"] .side-note p{color:#9bada3}}
@@ -485,6 +487,7 @@ html[data-theme="dark"] dialog.human-check .human-cancel{border:1px solid #2f3a3
 @media(max-width:700px){html[data-theme="dark"] .growth-year{color:#9caea4}}
 @media(max-width:700px){html[data-theme="dark"] .growth-item small{color:#9dafa5}}
 @media(max-width:700px){html[data-theme="dark"] .help-version{color:#9caea3}}
+@media(max-width:700px){html[data-theme="dark"] .link.danger{color:#ce7666}}
 @media(max-width:700px){html[data-theme="dark"] ::placeholder{color:#8a9f93}}
 @media(max-width:700px){html[data-theme="dark"] .hint{color:#a2b9aa}}
 @media(max-width:700px){html[data-theme="dark"] .sidebar .nav{color:#a2b9aa}}

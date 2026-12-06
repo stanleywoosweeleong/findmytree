@@ -313,12 +313,24 @@ const FEEDBACK_SEEN='findmytree-feedback-seen';
 async function countNewFeedback(list){
  try{list=list||await window.cloudAuth.feedback();const seen=localStorage.getItem(FEEDBACK_SEEN)||'';const n=list.filter(f=>f.created>seen).length;const c=$('#feedbackCount');if(c)c.textContent=n||'';}catch{}
 }
+// Reply drafts open in Gmail (a new tab), so a click always does something even
+// when the computer has no email app. A plain email link stays for other apps.
+function replyDraft(f){
+ const who=f.sender_name?` ${f.sender_name.split(' ')[0]}`:'';
+ const body=`Hi${who},\n\nThank you for your feedback on FindMyTree.\n\n\n\nBest regards,\nFindMyTree team\n\n---\nOn ${new Date(f.created).toLocaleString('en-MY',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})} you wrote:\n> ${f.message.replace(/\n/g,'\n> ')}`;
+ return {subject:'Re: Your FindMyTree feedback',body};
+}
+function emailReply(address,f){
+ const {subject,body}=replyDraft(f);
+ const gmail='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(address)+'&su='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+ const mail='mailto:'+encodeURIComponent(address)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+ return `<a class="primary" href="${esc(gmail)}" target="_blank" rel="noopener">Reply in Gmail</a><a class="link" href="${esc(mail)}">Other email app</a>`;
+}
 function replyLinks(f){
- const subject=encodeURIComponent('Re: your FindMyTree feedback'),quote=encodeURIComponent(`\n\n---\nYou wrote on ${new Date(f.created).toLocaleDateString('en-MY')}:\n${f.message}`);
  const links=[];
- if(f.sender_email)links.push(`<a class="secondary" href="mailto:${esc(f.sender_email)}?subject=${subject}&body=${quote}">Reply by email</a>`);
+ if(f.sender_email)links.push(emailReply(f.sender_email,f));
  const typed=(f.contact||'').trim();
- if(typed&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)&&typed.toLowerCase()!==(f.sender_email||'').toLowerCase())links.push(`<a class="secondary" href="mailto:${esc(typed)}?subject=${subject}&body=${quote}">Reply by email</a>`);
+ if(typed&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)&&typed.toLowerCase()!==(f.sender_email||'').toLowerCase())links.push(emailReply(typed,f));
  const digits=typed.replace(/[\s()+-]/g,'');
  if(/^\d{8,15}$/.test(digits)){const intl=digits.startsWith('0')?'6'+digits:digits;links.push(`<a class="secondary" href="https://wa.me/${intl}?text=${encodeURIComponent('Hello, this is FindMyTree replying to your feedback: “'+f.message.slice(0,200)+'”')}" target="_blank" rel="noopener">Reply on WhatsApp</a>`,`<a class="secondary" href="tel:${esc(typed.replace(/[^\d+]/g,''))}">Call</a>`);}
  return links.length?`<div class="form-actions feedback-reply">${links.join('')}</div>`:'<p class="hint">No way to reply: sent without signing in and no contact given.</p>';
@@ -327,9 +339,14 @@ async function feedbackInbox(){
  if(window.fieldOffline&&!(await window.fieldOffline.state()).online){toast(T('fb.offline'));return;}
  let list;try{list=await window.cloudAuth.feedback();}catch(e){toast(e.message);return;}
  const seen=localStorage.getItem(FEEDBACK_SEEN)||'';
- modal(T('nav.feedback'),`<p class="hint">Messages from Help → Send feedback, newest first. Only administrators see this.</p>${list.length?list.map(f=>`<article class="history feedback-item"><small>${new Date(f.created).toLocaleString(window.I18N.locale)}${f.page?' · '+esc(f.page):''}${f.created>seen?' · <span class="badge warn">New</span>':''}</small><p><strong>${f.sender_id?esc(f.sender_name||f.sender_email||'Signed-in user'):'Not signed in'}</strong>${f.sender_id&&f.sender_email&&f.sender_name?` · ${esc(f.sender_email)}`:''}${f.contact?` · Contact: ${esc(f.contact)}`:''}</p>${f.sender_id?`<p><small>User ID: ${esc(f.sender_id)}</small></p>`:''}<p class="feedback-message">${esc(f.message)}</p>${replyLinks(f)}</article>`).join(''):'<p class="hint">No feedback yet.</p>'}`);
+ modal(T('nav.feedback'),`<p class="hint">Messages from Help → Send feedback, newest first. Only administrators see this.</p>${list.length?list.map(f=>`<article class="history feedback-item"><small>${new Date(f.created).toLocaleString(window.I18N.locale)}${f.page?' · '+esc(f.page):''}${f.created>seen?' · <span class="badge warn">New</span>':''}</small><p><strong>${f.sender_id?esc(f.sender_name||f.sender_email||'Signed-in user'):'Not signed in'}</strong>${f.sender_id&&f.sender_email&&f.sender_name?` · ${esc(f.sender_email)}`:''}${f.contact?` · Contact: ${esc(f.contact)}`:''}</p>${f.sender_id?`<p><small>User ID: ${esc(f.sender_id)}</small></p>`:''}<p class="feedback-message">${esc(f.message)}</p>${replyLinks(f)}<button type="button" class="link danger feedback-delete" data-id="${esc(f.id)}">Delete</button></article>`).join(''):'<p class="hint">No feedback yet.</p>'}`);
  if(list.length)localStorage.setItem(FEEDBACK_SEEN,list[0].created);
  countNewFeedback(list);
+ $$('.feedback-delete').forEach(b=>b.onclick=async()=>{
+  const item=b.closest('.feedback-item');if(!confirm('Delete this feedback? This cannot be undone.'))return;
+  b.disabled=true;try{await window.cloudAuth.deleteFeedback(b.dataset.id);item.remove();toast('Feedback deleted.');if(!$('.feedback-item'))$('#modalBody').insertAdjacentHTML('beforeend','<p class="hint">No feedback yet.</p>');}
+  catch(e){b.disabled=false;toast(e.message);}
+ });
 }
 function feedbackForm(){
  if(!window.cloudEnabled){about();return;}

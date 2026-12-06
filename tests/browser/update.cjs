@@ -59,6 +59,8 @@ const server=http.createServer((req,res)=>{
   fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// new worker');
   await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
   await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !r.installing&&!r.waiting&&r.active?.state==='activated';},null,{timeout:15000,polling:300});await settle();
+  // The update check can report 'activated' for the old worker before the new one starts: wait for the clean-up itself.
+  await page.waitForFunction(async()=>!(await caches.keys()).includes('findmytree-shell-227ff680da89'),null,{timeout:15000,polling:300}).catch(()=>{});
   const names=await page.evaluate(()=>caches.keys());
   assert(names.includes('other-app-v3'),'caches of other apps on the origin survive');
   assert(!names.includes('findmytree-shell-227ff680da89'),'old versioned cache is removed');

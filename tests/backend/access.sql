@@ -456,3 +456,28 @@ do $$ begin
 end $$;
 reset role;
 rollback;
+
+-- Deleting feedback: administrators only.
+begin;
+insert into auth.users(id,email) values ('f2000000-0000-0000-0000-000000000001','admin2@example.test'),('f2000000-0000-0000-0000-000000000002','user2@example.test');
+insert into public.ft_admins(user_id) values ('f2000000-0000-0000-0000-000000000001');
+insert into public.ft_feedback(id,message) values ('f2000000-0000-0000-0000-0000000000f1','Delete me');
+set local role authenticated;
+set local request.jwt.claim.sub='f2000000-0000-0000-0000-000000000002';
+set local request.jwt.claims='{"sub":"f2000000-0000-0000-0000-000000000002"}';
+delete from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1';
+reset role;
+do $$ begin if not exists(select 1 from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1') then raise exception 'Non-administrator deleted feedback'; end if; end $$;
+set local role anon;
+do $$ begin
+ begin delete from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1'; raise exception 'Visitor could delete feedback';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='f2000000-0000-0000-0000-000000000001';
+set local request.jwt.claims='{"sub":"f2000000-0000-0000-0000-000000000001"}';
+delete from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1';
+reset role;
+do $$ begin if exists(select 1 from public.ft_feedback where id='f2000000-0000-0000-0000-0000000000f1') then raise exception 'Administrator could not delete feedback'; end if; end $$;
+rollback;
