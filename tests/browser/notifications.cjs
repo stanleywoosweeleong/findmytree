@@ -31,7 +31,8 @@ async function open(browser,{user,ios=false,path=''}={}){
 }
 const settings=async page=>{await page.locator('.nav[data-action="settings"]').click();await page.locator('#settingsForm').waitFor();};
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ // Full Chromium (new headless): the slim headless shell always reports notifications as blocked.
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'chromium'}),args:['--no-sandbox']});
  try{
   // 1. An administrator turns notifications on and off.
   const a=await open(browser,{user:admin});
