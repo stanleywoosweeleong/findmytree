@@ -47,6 +47,11 @@ async function report(page,text){
   const a=await open(browser);
   assert.equal(a.loads(),0,'Turnstile is not loaded until something is sent');
   await report(a.page,'Branch hanging');
+  // The check stays readable: about 1.5 s, ending with "Checked — sending".
+  const opened=Date.now();
+  await a.page.locator('dialog.human-check').getByText('✓ Checked — sending…').waitFor();
+  await a.page.locator('dialog.human-check').waitFor({state:'detached'});
+  assert(Date.now()-opened>=1300,'check panel visible long enough to read');
   await until(a.page,async()=>(await items(a.page)).some(i=>i.status==='synced'),'report synced');
   assert.equal(a.fn.length,1);assert.equal(a.fn[0].body.kind,'report');assert.equal(a.fn[0].body.token,'token-1');
   assert.equal(a.fn[0].body.record.p_data.description,'Branch hanging');assert.match(a.fn[0].apikey,/^sb_publishable_/);

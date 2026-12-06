@@ -27,10 +27,11 @@ export async function humanCheck(siteKey){
   dialog.querySelector('.human-cancel').onclick=()=>finish(false,fail('Not sent: the person check was closed.','declined'));
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false,fail('Not sent: the person check was closed.','declined'));});
   // Shown at once (a hidden widget may not run); it closes by itself when the check passes.
-  dialog.showModal();
+  dialog.showModal();const shownAt=Date.now();
   try{
    id=ts.render(dialog.querySelector('.human-widget'),{sitekey:siteKey,appearance:'interaction-only',
-    callback:token=>finish(true,token),
+    // Passed: say so, and keep the panel up about 1.5 s in all so it can be read.
+    callback:token=>{if(done)return;dialog.classList.add('passed');dialog.querySelector('.human-title').textContent='✓ Checked — sending…';dialog.querySelector('.human-cancel').disabled=true;setTimeout(()=>finish(true,token),Math.max(700,1500-(Date.now()-shownAt)));},
     'error-callback':()=>{finish(false,fail('The person check did not pass. Please try again.','unavailable'));return true;},
     'expired-callback':()=>{try{ts.reset(id);}catch{}},
     'unsupported-callback':()=>finish(false,fail('This browser cannot run the person check. Sign in with Google to send instead.','unavailable'))});
