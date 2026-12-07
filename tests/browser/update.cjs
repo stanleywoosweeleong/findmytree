@@ -27,6 +27,22 @@ const server=http.createServer((req,res)=>{
  const settle=()=>page.waitForTimeout(1500);
  // The saved app the worker serves: the cache the pointer names (older installs: the fixed-name cache).
  const LIVE=`async()=>{const p=await (await caches.open('findmytree-shell')).match('./__live-shell');return caches.open(p?await p.text():'findmytree-shell');}`;
+ // Ask the browser to check sw.js and follow the replacement worker itself: the
+ // old worker stays "activated" while its replacement installs, so watching
+ // registration.active can finish too early. Resolves 'activated' (it took
+ // over), 'redundant' (its install failed) or 'none' (no new worker).
+ const updateWorker=()=>page.evaluate(async()=>{
+  const r=await navigator.serviceWorker.getRegistration(),previous=r.active;
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>finish(null,Error('Replacement worker did not finish within 60 seconds')),60000);
+   let candidate;
+   const finish=(state,error)=>{clearTimeout(timer);r.removeEventListener('updatefound',found);candidate?.removeEventListener('statechange',changed);error?reject(error):resolve(state);};
+   const changed=()=>{if(candidate.state==='activated'||candidate.state==='redundant')finish(candidate.state);};
+   const found=()=>{if(candidate)return;const next=r.installing||r.waiting;if(!next||next===previous)return;candidate=next;candidate.addEventListener('statechange',changed);changed();};
+   r.addEventListener('updatefound',found);
+   r.update().then(()=>{found();if(!candidate)finish('none');},error=>finish(null,error));
+  });
+ });
  const saved=file=>page.evaluate(`(${LIVE})().then(c=>c.match('./${file}')).then(r=>r&&r.text())`);
  try{
   await page.goto(url);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await settle();
@@ -62,21 +78,7 @@ const server=http.createServer((req,res)=>{
   // A new sw.js must remove this app's old hash-versioned cache but never another app's cache.
   await page.evaluate(async()=>{await caches.open('other-app-v3');await caches.open('findmytree-shell-227ff680da89');});
   fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// new worker');
-  // Track the replacement worker itself. The old worker remains "activated"
-  // while its replacement installs; checking registration.active can finish
-  // early and make cleanup assertions depend on an arbitrary delay.
-  await page.evaluate(async()=>{
-   const r=await navigator.serviceWorker.getRegistration(),previous=r.active;
-   await new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>finish(Error('Replacement worker did not activate within 60 seconds')),60000);
-    let candidate;
-    const finish=error=>{clearTimeout(timer);r.removeEventListener('updatefound',found);candidate?.removeEventListener('statechange',changed);error?reject(error):resolve();};
-    const changed=()=>{if(candidate.state==='activated')finish();else if(candidate.state==='redundant')finish(Error('Replacement worker installation failed'));};
-    const found=()=>{const next=r.installing;if(!next||next===previous)return;candidate=next;candidate.addEventListener('statechange',changed);changed();};
-    r.addEventListener('updatefound',found);
-    r.update().then(found,finish);
-   });
-  });
+  assert.equal(await updateWorker(),'activated','new worker takes over');
   const names=await page.evaluate(()=>caches.keys());
   assert(names.includes('other-app-v3'),'caches of other apps on the origin survive');
   assert(!names.includes('findmytree-shell-227ff680da89'),'old versioned cache is removed');
@@ -85,7 +87,7 @@ const server=http.createServer((req,res)=>{
   // and its saved app stay (a weak connection mid-update keeps the app usable).
   await page.evaluate(async()=>{await caches.open('findmytree-shell-0ld0ld0ld0ld');});
   missing='icons/maskable-512.png';fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// newer worker');
-  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()).catch(()=>{}));await settle();
+  assert.equal(await updateWorker(),'redundant','failed install: the new worker is discarded');
   assert((await page.evaluate(()=>caches.keys())).includes('findmytree-shell-0ld0ld0ld0ld'),'failed install: the new worker never activated');
   assert(await saved('icons/maskable-512.png'),'failed install: saved files untouched');
   missing=null;
@@ -101,11 +103,7 @@ const server=http.createServer((req,res)=>{
   // disk): the saved app must stay entirely the old version, never a mix.
   // First let the worker left waiting by the failed install above take over, so
   // the only update in play is the one this step makes.
-  await page.evaluate(async()=>{
-   const r=await navigator.serviceWorker.getRegistration();await r.update().catch(()=>{});
-   const next=r.installing||r.waiting;if(!next)return;
-   await new Promise(done=>{const t=setTimeout(done,20000);const ok=()=>{if(next.state==='activated'||next.state==='redundant'){clearTimeout(t);done();}};next.addEventListener('statechange',ok);ok();});
-  });
+  assert.notEqual(await updateWorker(),'redundant','the waiting worker installs once every file is back');
   await page.reload();await settle();
   if(await bar())await Promise.all([page.waitForNavigation(),page.click('#updateReload')]).then(settle);
   const before={index:await saved('index.html'),app:await saved('app.js'),backend:await saved('backend.js')};
