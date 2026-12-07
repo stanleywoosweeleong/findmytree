@@ -1,5 +1,6 @@
 // Growth timeline: planting, registration and observations labelled by the tree's age.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:user.slice(0,4)+'@example.test',app_metadata:{provider:'google'}}};}
 const svg=(h,c)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#dbeedd"/><rect x="95" y="${200-h}" width="10" height="${h}" fill="#6b4b2a"/><circle cx="100" cy="${200-h}" r="${h/3}" fill="${c}"/></svg>`);
@@ -9,7 +10,7 @@ const inspections=[
  {id:'i2',tree_id:tree.id,condition:'Monitor',notes:'Some leaf spots after the dry spell.',photo:svg(100,'#5a9a5a'),created:'2022-08-15T02:00:00Z',recorded_at:'2022-08-15T02:00:00Z'},
  {id:'i1',tree_id:tree.id,condition:'Healthy',notes:'Staked and watered.',photo:svg(60,'#6aa65d'),created:'2020-04-02T02:00:00Z',recorded_at:'2020-04-02T02:00:00Z'}];
 async function open(browser,user){
- const context=await browser.newContext({viewport:{width:390,height:844}}),s=user&&session(user);
+ const context=await knownUser(browser,{viewport:{width:390,height:844}}),s=user&&session(user);
  if(s)await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  await context.route(API+'/**',route=>{const url=new URL(route.request().url()),p=url.pathname;let data=[];
   if(p==='/auth/v1/user')data=s.user;else if(p==='/auth/v1/token')data=s;

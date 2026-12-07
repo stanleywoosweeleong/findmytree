@@ -1,11 +1,12 @@
 // Help, Settings (language, light/dark, text size) and the phone tab bar.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08,lng:101.52,condition:'Healthy',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Jalan Satu',landmark:'Gate',town:'Shah Alam',district:'Petaling',state:'Selangor'}};
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
-  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const context=await knownUser(browser,{viewport:{width:390,height:844}});
   await context.route(API+'/**',r=>{const u=new URL(r.request().url());return r.fulfill({json:u.pathname.endsWith('/ft_trees')?(u.searchParams.has('id')?tree:[tree]):[],headers:{'access-control-allow-origin':'*'}});});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(URL_);await page.locator('#list .record').first().waitFor();
@@ -85,7 +86,7 @@ const tree={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.08
   assert.equal(await page.evaluate(()=>map.getZoom()),17,'zoom remembered on the next launch');
   // A small iPhone with extra large text: nothing makes the page wider than the
   // screen, or it slides sideways while scrolling.
-  const small=await browser.newContext({viewport:{width:320,height:640},isMobile:true,hasTouch:true});
+  const small=await knownUser(browser,{viewport:{width:320,height:640},isMobile:true,hasTouch:true});
   await small.addInitScript(()=>localStorage.setItem('findmytree-size','xl'));
   await small.route(API+'/**',r=>{const u=new URL(r.request().url());return r.fulfill({json:u.pathname.endsWith('/ft_trees')?(u.searchParams.has('id')?tree:[tree]):[],headers:{'access-control-allow-origin':'*'}});});
   const sp=await small.newPage();await sp.goto(URL_);await sp.locator('#list .record').first().waitFor();

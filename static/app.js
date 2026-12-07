@@ -317,6 +317,13 @@ function help(){
  $('#helpFeedback')?.addEventListener('click',()=>feedbackForm());
 }
 const about=help;
+// First launch: no saved language, so ask before the app is used. The choice is
+// saved by I18N.set (also used by Settings), so later launches skip this.
+(()=>{const pick=$('#langPick');if(!pick)return;
+ const show=on=>{pick.hidden=!on;document.documentElement.classList.toggle('picking',on);for(const n of document.body.children)if(n!==pick&&n.tagName!=='SCRIPT')n.inert=on;};
+ pick.onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;window.I18N.set(b.dataset.lang);show(false);scrollTo(0,0);};
+ if(!pick.hidden){show(true);pick.focus();}
+})();
 function applyLook(){const d=document.documentElement,th=localStorage.getItem('findmytree-theme')||'light';d.dataset.theme=th==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):th;d.dataset.size=localStorage.getItem('findmytree-size')||'normal';document.querySelector('meta[name="theme-color"]').content=d.dataset.theme==='dark'?'#121a16':'#174d3c';}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyLook);
 function settings(){

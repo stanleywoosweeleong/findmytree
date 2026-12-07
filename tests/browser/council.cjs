@@ -1,5 +1,6 @@
 // An administrator can add a missing council from the report review and assign it at once.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const admin='a1000000-0000-0000-0000-000000000001';
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:'admin@example.test',app_metadata:{provider:'google'}}};}
@@ -7,7 +8,7 @@ const report={id:'e0000000-0000-0000-0000-000000000001',authority_id:null,tree_i
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
-  const context=await browser.newContext({viewport:{width:1280,height:900}}),s=session(admin),calls=[];
+  const context=await knownUser(browser,{viewport:{width:1280,height:900}}),s=session(admin),calls=[];
   const inbox=[
    {id:'f1',created:'2026-12-06T08:00:00+00:00',message:'The map is great',contact:'',page:'trees',sender_id:'b1000000-0000-0000-0000-000000000001',sender_name:'Aminah Tan',sender_email:'aminah@example.test'},
    {id:'f2',created:'2026-12-06T07:00:00+00:00',message:'Cannot find my tree',contact:'012-345 6789',page:'mine',sender_id:null,sender_name:null,sender_email:null},

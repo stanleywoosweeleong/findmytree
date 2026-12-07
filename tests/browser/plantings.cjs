@@ -1,5 +1,6 @@
 // Plantings: "I planted this tree", nickname, verification and a certificate only the planter sees.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const PLANTER='f1000000-0000-0000-0000-000000000001',STRANGER='f1000000-0000-0000-0000-000000000002',ADMIN='f1000000-0000-0000-0000-000000000003';
 const myTree={id:'f3000000-0000-0000-0000-000000000001',authority_id:null,lat:3.0801,lng:101.5201,condition:'Healthy',hidden:false,created:'2026-12-01T00:00:00Z',data:{nickname:'Pokok Harapan',species:'Rain tree',road:'Jalan Kenari',landmark:'Not recorded',town:'Section 14',district:'Petaling',state:'Selangor',accuracy:'6',photo:''}};
@@ -8,7 +9,7 @@ const acknowledged={tree_id:myTree.id,planter:PLANTER,planter_name:'Aisyah Rahma
 const pending={tree_id:pendingTree.id,planter:STRANGER,planter_name:'Lim Wei',planted_on:'2026-12-04',status:'Pending',review_note:'',acknowledged_by:'',reviewed_at:null,certificate_no:null,created:'2026-12-04T00:00:00Z'};
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:'x@example.test',app_metadata:{provider:'google'},user_metadata:{full_name:'Aisyah Rahman'}}};}
 async function open(browser,{user,admin=false,rows=[],refuse=false,geo={latitude:3.0738,longitude:101.5183,accuracy:8}}){
- const context=await browser.newContext({viewport:{width:390,height:844},geolocation:geo,permissions:['geolocation']});
+ const context=await knownUser(browser,{viewport:{width:390,height:844},geolocation:geo,permissions:['geolocation']});
  const calls=[],s=session(user);
  await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  await context.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{address:{road:'Persiaran Sultan',quarter:'Section 14',district:'Petaling',state:'Selangor'}}}));

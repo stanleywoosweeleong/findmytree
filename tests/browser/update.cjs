@@ -2,6 +2,7 @@
 // update bar when a deployed file changes, and a working offline/503 fallback.
 // Serves a throwaway COPY of static/, so the real files are never edited.
 const {chromium}=require('playwright');
+const {knownUser}=require('./known-user.cjs');
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const ROOT=fs.mkdtempSync(path.join(os.tmpdir(),'findmytree-update-'));
@@ -20,7 +21,7 @@ const server=http.createServer((req,res)=>{
 (async()=>{
  const url=`http://localhost:${server.address().port}/`;
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
- const context=await browser.newContext({viewport:{width:390,height:844}});
+ const context=await knownUser(browser,{viewport:{width:390,height:844}});
  await context.route(r=>!r.href.startsWith(url),route=>route.abort('internetdisconnected')); // keep the test hermetic
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const bar=()=>page.evaluate(()=>{const t=document.getElementById('updateToast');return !t.hidden&&getComputedStyle(t).display!=='none';});

@@ -2,6 +2,7 @@
 // notification, and sign-out stopping alerts. The browser's push service is
 // faked (a headless browser cannot reach the real one).
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const admin='a1000000-0000-0000-0000-000000000001',mapper='a1000000-0000-0000-0000-000000000009';
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:user.slice(0,4)+'@example.test',app_metadata:{provider:'google'}}};}
@@ -12,7 +13,7 @@ const FAKE_PUSH=()=>{let sub=null;
  PushManager.prototype.subscribe=async function(o){window.subscribedWith=o;sub={endpoint:'https://fcm.googleapis.com/fcm/send/fake-1',toJSON(){return {endpoint:this.endpoint,keys:{p256dh:'BPpppp',auth:'aaaa'}};},async unsubscribe(){sub=null;window.unsubscribed=true;return true;}};return sub;};
 };
 async function open(browser,{user,ios=false,path='',allowed=true}={}){
- const context=await browser.newContext({viewport:{width:1280,height:900},...(ios?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}:{}),permissions:allowed?['notifications']:[]});
+ const context=await knownUser(browser,{viewport:{width:1280,height:900},...(ios?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'}:{}),permissions:allowed?['notifications']:[]});
  const calls=[],s=session(user);
  await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  // Headless Chromium reports an unasked permission as denied: fake a phone that has not asked yet.
@@ -122,7 +123,7 @@ const settings=async page=>{await page.locator('.nav[data-action="settings"]').c
   assert.equal(await i.page.locator('#pushToggle').isVisible(),false);
   await i.context.close();
   // 5. The real service worker turns a push message into a notification.
-  const w=await browser.newContext({permissions:['notifications']}),wp=await w.newPage();
+  const w=await knownUser(browser,{permissions:['notifications']}),wp=await w.newPage();
   await wp.goto(URL_);await wp.evaluate(()=>navigator.serviceWorker.ready);
   const cdp=await w.newCDPSession(wp);
   const regs=new Promise(r=>cdp.on('ServiceWorker.workerRegistrationUpdated',e=>{const x=e.registrations.find(g=>g.scopeURL.includes('/static/'));if(x)r(x);}));

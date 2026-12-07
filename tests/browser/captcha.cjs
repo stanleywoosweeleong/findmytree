@@ -1,6 +1,7 @@
 // Person check (Cloudflare Turnstile) for signed-out reports and feedback.
 // Turnstile and the "public-submit" function are faked; nothing leaves the test.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 // The test chooses its own site key, or none (the direct path).
 const config=require('./config-without-captcha.cjs').text;
@@ -11,7 +12,7 @@ const FAKE_TURNSTILE=`window.turnstile={render(el,o){const n=window.tsRenders=(w
  return 'w'+n;},remove(){},reset(){}};`;
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:'tester@example.test',app_metadata:{provider:'google'}}};}
 async function open(browser,{user,siteKey=true,lang}={}){
- const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',geolocation:{latitude:3.1001,longitude:101.6001,accuracy:8},permissions:['geolocation']});
+ const context=await knownUser(browser,{viewport:{width:390,height:844},serviceWorkers:'block',geolocation:{latitude:3.1001,longitude:101.6001,accuracy:8},permissions:['geolocation']});
  const calls=[],fn=[],s=user&&session(user);let reply={status:200,json:{ok:true}},scriptLoads=0;
  if(s)await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  if(lang)await context.addInitScript(l=>localStorage.setItem('findmytree-lang',l),lang);

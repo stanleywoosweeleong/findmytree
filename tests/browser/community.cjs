@@ -1,5 +1,6 @@
 // Community mapping: anyone with Google maps trees; councils are optional.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const authority='90000000-0000-0000-0000-000000000002';
 const communityTree={id:'c0000000-0000-0000-0000-000000000001',authority_id:null,lat:3.0801,lng:101.5201,condition:'Monitor',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Community road',landmark:'Gate',town:'Town',district:'Petaling',state:'Selangor'}};
@@ -7,7 +8,7 @@ const otherStateTree={id:'c0000000-0000-0000-0000-000000000003',authority_id:nul
 const councilTree={id:'c0000000-0000-0000-0000-000000000002',authority_id:authority,lat:3.1000,lng:101.6000,condition:'Healthy',hidden:false,created:'2026-12-01T00:00:00Z',data:{road:'Council road',landmark:'Gate',town:'Town',district:'Petaling',state:'Selangor'}};
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:user.slice(0,4)+'@example.test',app_metadata:{provider:'google'}}};}
 async function open(browser,{user,member=false,admin=false,geo}={}){
- const context=await browser.newContext({viewport:{width:390,height:844},...(geo?{geolocation:geo,permissions:['geolocation']}:{})});
+ const context=await knownUser(browser,{viewport:{width:390,height:844},...(geo?{geolocation:geo,permissions:['geolocation']}:{})});
  const calls=[],s=user&&session(user);
  if(s)await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  await context.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{address:{road:'Persiaran Sultan',city:'Shah Alam',district:'Petaling',state:'Selangor'}}}));

@@ -1,6 +1,7 @@
 // Editing tree records: administrators edit any tree and choose its council;
 // council staff edit their council's trees and community trees in their state.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {knownUser}=require('./known-user.cjs');
 const URL_=process.env.TEST_URL||'http://localhost:3001/static/',API='https://lykqikjuzzlghjwdolpo.supabase.co';
 const selangor='90000000-0000-0000-0000-000000000002',pahangA='90000000-0000-0000-0000-000000000003',pahangB='90000000-0000-0000-0000-000000000004';
 const councils=[{id:selangor,name:'Selangor council',state:'Selangor'},{id:pahangA,name:'Bera council',state:'Pahang'},{id:pahangB,name:'Temerloh council',state:'Pahang'}];
@@ -11,7 +12,7 @@ const fresh=()=>[
 ];
 function session(user){const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');return {access_token:token,refresh_token:'r',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:user.slice(0,4)+'@example.test',app_metadata:{provider:'google'},user_metadata:{full_name:'Test user'},aud:'authenticated',role:'authenticated'}};}
 async function open(browser,{user,member=false,admin=false}){
- const context=await browser.newContext({viewport:{width:390,height:844}});
+ const context=await knownUser(browser,{viewport:{width:390,height:844}});
  const calls=[],s=session(user),trees=fresh();
  await context.addInitScript(x=>localStorage.setItem('sb-lykqikjuzzlghjwdolpo-auth-token',JSON.stringify(x)),s);
  await context.route('https://nominatim.openstreetmap.org/**',r=>r.fulfill({json:{}}));

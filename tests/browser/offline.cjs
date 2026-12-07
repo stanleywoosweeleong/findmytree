@@ -1,10 +1,11 @@
 // Uses a simulated Data API and real browser IndexedDB/service-worker storage.
 const {chromium}=require('playwright');
+const {knownUser}=require('./known-user.cjs');
 const assert=require('node:assert/strict');
 async function until(fn){const deadline=Date.now()+60000;while(Date.now()<deadline){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out waiting for sync state');}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
- const context=await browser.newContext({viewport:{width:390,height:844}});
+ const context=await knownUser(browser,{viewport:{width:390,height:844}});
  const user='90000000-0000-0000-0000-000000000001',authority='90000000-0000-0000-0000-000000000002';
  const token=[{alg:'HS256',typ:'JWT'},{sub:user,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated'},'test'].map((x,i)=>i<2?Buffer.from(JSON.stringify(x)).toString('base64url'):x).join('.');
  const authSession={access_token:token,refresh_token:'test-refresh',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,token_type:'bearer',user:{id:user,email:'field@example.test',app_metadata:{provider:'google'}}};
