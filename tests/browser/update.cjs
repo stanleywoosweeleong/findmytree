@@ -62,10 +62,21 @@ const server=http.createServer((req,res)=>{
   // A new sw.js must remove this app's old hash-versioned cache but never another app's cache.
   await page.evaluate(async()=>{await caches.open('other-app-v3');await caches.open('findmytree-shell-227ff680da89');});
   fs.appendFileSync(path.join(ROOT,'sw.js'),'\n// new worker');
-  await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
-  await page.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return !r.installing&&!r.waiting&&r.active?.state==='activated';},null,{timeout:15000,polling:300});await settle();
-  // The update check can report 'activated' for the old worker before the new one starts: wait for the clean-up itself.
-  await page.waitForFunction(async()=>!(await caches.keys()).includes('findmytree-shell-227ff680da89'),null,{timeout:15000,polling:300}).catch(()=>{});
+  // Track the replacement worker itself. The old worker remains "activated"
+  // while its replacement installs; checking registration.active can finish
+  // early and make cleanup assertions depend on an arbitrary delay.
+  await page.evaluate(async()=>{
+   const r=await navigator.serviceWorker.getRegistration(),previous=r.active;
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>finish(Error('Replacement worker did not activate within 60 seconds')),60000);
+    let candidate;
+    const finish=error=>{clearTimeout(timer);r.removeEventListener('updatefound',found);candidate?.removeEventListener('statechange',changed);error?reject(error):resolve();};
+    const changed=()=>{if(candidate.state==='activated')finish();else if(candidate.state==='redundant')finish(Error('Replacement worker installation failed'));};
+    const found=()=>{const next=r.installing;if(!next||next===previous)return;candidate=next;candidate.addEventListener('statechange',changed);changed();};
+    r.addEventListener('updatefound',found);
+    r.update().then(found,finish);
+   });
+  });
   const names=await page.evaluate(()=>caches.keys());
   assert(names.includes('other-app-v3'),'caches of other apps on the origin survive');
   assert(!names.includes('findmytree-shell-227ff680da89'),'old versioned cache is removed');
