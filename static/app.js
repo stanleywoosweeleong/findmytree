@@ -222,12 +222,63 @@ function bindPlanting(t,myClaim,toReview){
   box.querySelectorAll('button').forEach(b=>b.disabled=true);try{await window.cloudAuth.reviewPlanting(t.id,ack,note);await refresh();toast(ack?'Planting acknowledged. The planter can now see their certificate.':'The planter has been told it could not be verified.');await detail(t.id);}catch(err){box.querySelector('.error').textContent=err.message;box.querySelectorAll('button').forEach(b=>b.disabled=false);}};
  $('#ackPlanting')?.addEventListener('click',()=>review(true));$('#declinePlanting')?.addEventListener('click',()=>review(false));
 }
+// iOS ignores window.print() in an app added to the Home Screen, so the certificate is drawn as a real PDF instead.
+// Phones get the share sheet (Save to Files, Print, WhatsApp…); other devices download the file.
+function certificateCanvas(box){
+ const W=1240,H=1754,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const serif='Georgia,"Times New Roman",serif',sans='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+ const grad=g.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#fbfdf9');grad.addColorStop(1,'#f1f7f2');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle=grad;g.fillRect(70,70,W-140,H-140);
+ g.strokeStyle='#205940';g.lineWidth=8;g.strokeRect(70,70,W-140,H-140);g.lineWidth=3;g.strokeRect(92,92,W-184,H-184);
+ const txt=sel=>(box.querySelector(sel)?.innerText||'').trim(),max=W-360,facts=[...box.querySelectorAll('.cert-facts > div')];
+ // Laid out twice: once to measure, then drawn centred (and scaled down if a long name or language needs more room).
+ const layout=(k,top,ink)=>{let y=top;
+  const lines=(text,font)=>{g.font=font;const out=[];for(const para of String(text).split('\n')){let line='';for(const w of para.split(/(\s+)/)){const t=line+w;if(line.trim()&&g.measureText(t.trim()).width>max){out.push(line.trim());line=w.trimStart();}else line=t;}if(line.trim())out.push(line.trim());}return out;};
+  const say=(text,weight,size,family,color,gap)=>{size*=k;g.fillStyle=color;for(const l of lines(text,weight+' '+size+'px '+family)){y+=size;if(ink)g.fillText(l,W/2,y,max);y+=size*.35;}y+=gap*k;};
+  g.textAlign='center';g.textBaseline='alphabetic';
+  say(txt('.cert-leaf')||'🌳','',120,serif,'#183a2b',40);
+  g.save();g.letterSpacing='8px';say(txt('.cert-eyebrow').toUpperCase(),'700',32,sans,'#4e7a63',24);g.restore();
+  say(txt('h2'),'700',76,serif,'#174d3c',56);
+  for(const el of box.children){if(el.matches('.cert-leaf,.cert-eyebrow,h2,.cert-facts,.cert-thanks'))continue;const t=el.innerText.trim();if(!t)continue;
+   if(el.matches('.cert-name')){say(t,'italic',70,serif,'#183a2b',0);if(ink){g.strokeStyle='#9fbfac';g.lineWidth=2;g.beginPath();g.moveTo(W/2-320,y);g.lineTo(W/2+320,y);g.stroke();}y+=44*k;}
+   else if(el.matches('.cert-tree'))say(t,'700',54,serif,'#205940',26);
+   else say(t,el.querySelector('strong')?'600':'',46,serif,'#183a2b',20);}
+  y+=70*k;g.textAlign='left';const row=150*k;
+  facts.forEach((d,i)=>{const x=i%2?W/2+20:200,yy=y+Math.floor(i/2)*row+26*k;if(!ink)return;
+   g.fillStyle='#4f6b5c';g.font=`600 ${26*k}px ${sans}`;g.fillText((d.querySelector('dt')?.innerText||'').toUpperCase(),x,yy,W/2-240);
+   g.fillStyle='#183a2b';g.font=`500 ${36*k}px ${sans}`;g.fillText(d.querySelector('dd')?.innerText||'',x,yy+50*k,W/2-240);});
+  y+=Math.ceil(facts.length/2)*row+20*k;g.textAlign='center';say(txt('.cert-thanks'),'italic',48,serif,'#3f6a54',0);
+  return y-top;};
+ const room=H-360;let k=1,h=layout(k,0,false);if(h>room){k=room/h;h=layout(k,0,false);}
+ layout(k,(H-h)/2,true);return c;
+}
+function pdfFromJpeg(jpeg,w,h){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;};
+ const draw='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+ put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+ const obj=(n,body)=>{offs[n]=len;put(n+' 0 obj\n');body();put('\nendobj\n');};
+ obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
+ obj(2,()=>put('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+ obj(3,()=>put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>'));
+ obj(4,()=>{put(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);put(jpeg);put('\nendstream');});
+ obj(5,()=>put(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
+ const x=len;put('xref\n0 6\n0000000000 65535 f \n'+offs.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+async function saveCertificate(no){
+ const box=$('#certificate');if(!box)return;const btn=$('#printCertificate');if(btn)btn.disabled=true;
+ try{const c=certificateCanvas(box),b64=c.toDataURL('image/jpeg',.92).split(',')[1],bin=atob(b64),jpeg=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)jpeg[i]=bin.charCodeAt(i);
+  const name=`FindMyTree-certificate${no?'-'+String(no).replace(/[^\w-]/g,''):''}.pdf`,blob=pdfFromJpeg(jpeg,c.width,c.height),file=new File([blob],name,{type:'application/pdf'});
+  const phone=matchMedia('(pointer:coarse)').matches;
+  if(phone&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});}catch(err){if(err.name!=='AbortError')throw err;}return;}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Certificate saved as a PDF.');
+ }catch(err){console.error(err);toast('Could not make the PDF. Please try again.');}finally{if(btn)btn.disabled=false;}
+}
 // The certificate is built only from the planter's own record, which only they (and administrators) can read.
 function certificate(t,p){
  const day=d=>new Date(d).toLocaleDateString((window.I18N&&window.I18N.locale)||'en-GB',{day:'numeric',month:'long',year:'numeric'});
  const place=[known(t.town),t.district,t.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
  modal('My planting certificate',`<div class="certificate" id="certificate"><div class="cert-leaf">🌳</div><p class="cert-eyebrow">FindMyTree</p><h2>Certificate of Planting</h2><p>This certifies that</p><p class="cert-name">${esc(p.planter_name)}</p><p>planted</p>${t.nickname?`<p class="cert-tree">“${esc(t.nickname)}”</p>`:''}<p>${t.species?'a '+esc(t.species):'a tree'}${place?' in '+esc(place):''}</p><p>on <strong>${esc(day(p.planted_on))}</strong></p><dl class="cert-facts"><div><dt>Tree ID</dt><dd>${shortId(t.id)}</dd></div><div><dt>Certificate no.</dt><dd>${esc(p.certificate_no||'')}</dd></div><div><dt>Acknowledged by</dt><dd>${esc(p.acknowledged_by)}</dd></div><div><dt>Date acknowledged</dt><dd>${esc(p.reviewed_at?day(p.reviewed_at):'')}</dd></div></dl><p class="cert-thanks">Thank you for helping our urban forest grow.</p></div><div class="form-actions no-print"><button type="button" id="printCertificate" class="primary">Save as PDF / Print</button><button type="button" id="editPlanterName" class="secondary">Correct my name</button><button type="button" id="backToTree" class="secondary">Back to tree</button></div><p class="hint no-print">Only you can see this certificate. Others see only “Planted by a community member”.</p>`);
- $('#printCertificate').onclick=()=>{document.body.classList.add('printing-certificate');window.print();setTimeout(()=>document.body.classList.remove('printing-certificate'),500);};
+ $('#printCertificate').onclick=()=>saveCertificate(p.certificate_no);
  $('#backToTree').onclick=()=>detail(t.id);
  $('#editPlanterName').onclick=async()=>{const name=prompt('Your name as it should appear on the certificate',p.planter_name);if(!name||name.trim()===p.planter_name)return;try{await window.cloudAuth.setPlanterName(t.id,name.trim());await refresh();certificate(t,plantings.find(x=>x.tree_id===t.id)||{...p,planter_name:name.trim()});toast('Name updated.');}catch(err){toast(err.message);}};
 }

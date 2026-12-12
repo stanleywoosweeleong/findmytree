@@ -65,6 +65,24 @@ async function open(browser,{user,admin=false,rows=[],refuse=false,geo={latitude
   await a.page.getByRole('button',{name:'View my certificate'}).click();
   const cert=await a.page.locator('#certificate').innerText();
   for(const s of ['Certificate of Planting','Aisyah Rahman','Pokok Harapan','FMT-2026-00001','FindMyTree administrators'])assert(cert.includes(s),s);
+  // Save as PDF: a real PDF file (iOS ignores window.print() in a Home Screen app). A computer downloads it…
+  const [dl]=await Promise.all([a.page.waitForEvent('download'),a.page.getByRole('button',{name:'Save as PDF / Print'}).click()]);
+  assert.equal(dl.suggestedFilename(),'FindMyTree-certificate-FMT-2026-00001.pdf');
+  const pdf=require('node:fs').readFileSync(await dl.path());
+  if(process.env.CERT_PDF)require('node:fs').writeFileSync(process.env.CERT_PDF,pdf);
+  assert.equal(pdf.subarray(0,8).toString('latin1'),'%PDF-1.4');assert.match(pdf.subarray(-6).toString('latin1'),/%%EOF\n$/);
+  assert(pdf.length>50000,'the PDF holds the certificate image');
+  // …a phone opens the share sheet (Save to Files, Print, WhatsApp…) with the same file.
+  await a.page.evaluate(()=>{window.matchMedia=q=>({matches:/coarse/.test(q),addEventListener(){},removeEventListener(){}});navigator.canShare=d=>!!d.files;
+   navigator.share=async d=>{window.shared={name:d.files[0].name,type:d.files[0].type,size:d.files[0].size};};});
+  await a.page.getByRole('button',{name:'Save as PDF / Print'}).click();
+  await a.page.waitForFunction(()=>window.shared);
+  const shared=await a.page.evaluate(()=>window.shared);
+  assert.deepEqual({name:shared.name,type:shared.type},{name:'FindMyTree-certificate-FMT-2026-00001.pdf',type:'application/pdf'});
+  // Cancelling the share sheet is not an error.
+  await a.page.evaluate(()=>{navigator.share=async()=>{throw new DOMException('cancelled','AbortError');};});
+  await a.page.getByRole('button',{name:'Save as PDF / Print'}).click();
+  await a.page.waitForTimeout(300);assert.doesNotMatch(await a.page.locator('#toast').innerText(),/Could not/);
   assert.deepEqual(a.errors,[]);await a.context.close();
 
   // 3. Poor GPS: the claim is refused before anything is saved.

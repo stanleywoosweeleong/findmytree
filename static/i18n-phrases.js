@@ -231,6 +231,8 @@ window.I18N_PHRASES={text:{
 'Date acknowledged':['Tarikh diakui','确认日期','ஏற்ற தேதி'],
 'Thank you for helping our urban forest grow.':['Terima kasih kerana membantu hutan bandar kita berkembang.','感谢你帮助我们的城市森林成长。','நமது நகர்க் காடு வளர உதவியதற்கு நன்றி.'],
 'Save as PDF / Print':['Simpan sebagai PDF / Cetak','另存为 PDF / 打印','PDF ஆகச் சேமி / அச்சிடு'],
+'Certificate saved as a PDF.':['Sijil disimpan sebagai PDF.','证书已保存为 PDF。','சான்றிதழ் PDF ஆகச் சேமிக்கப்பட்டது.'],
+'Could not make the PDF. Please try again.':['PDF tidak dapat dibuat. Sila cuba lagi.','无法生成 PDF，请重试。','PDF உருவாக்க முடியவில்லை. மீண்டும் முயலவும்.'],
 'Correct my name':['Betulkan nama saya','更正我的姓名','என் பெயரைத் திருத்து'],
 'Back to tree':['Kembali ke pokok','返回树木页面','மரத்திற்குத் திரும்பு'],
 'Only you can see this certificate. Others see only “Planted by a community member”.':['Hanya anda boleh melihat sijil ini. Orang lain hanya melihat “Ditanam oleh ahli komuniti”.','只有你能看到这张证书。其他人只会看到“由社区成员种植”。','இந்தச் சான்றிதழை நீங்கள் மட்டுமே பார்க்க முடியும். மற்றவர்கள் "சமூக உறுப்பினரால் நடப்பட்டது" என்பதை மட்டுமே பார்ப்பார்கள்.'],

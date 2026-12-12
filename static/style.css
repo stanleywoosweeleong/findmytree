@@ -31,12 +31,6 @@
 .cert-facts dt{color:#6b7f73;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em}
 .cert-facts dd{margin:0;color:#183a2b}
 .cert-thanks{font-style:italic;color:#3f6a54}
-@media print{
- body.printing-certificate *{visibility:hidden!important}
- body.printing-certificate #certificate,body.printing-certificate #certificate *{visibility:visible!important}
- body.printing-certificate #certificate{position:fixed;inset:0;margin:auto;width:17cm;height:fit-content;border-width:4px}
- body.printing-certificate .no-print{display:none}
-}
 .check input{padding:0;flex:none}
 @media(max-width:700px){nav{flex-wrap:wrap;gap:4px}.cert-facts{grid-template-columns:1fr}}
 .review-planting input{border:1px solid #d9e1d3;border-radius:6px;padding:10px;width:100%;font-weight:400}
