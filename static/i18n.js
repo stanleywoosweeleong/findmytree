@@ -7,7 +7,7 @@
 const LANGS={en:{name:'English',html:'en'},ms:{name:'Bahasa Melayu',html:'ms'},zh:{name:'中文',html:'zh-Hans'},ta:{name:'தமிழ்',html:'ta'}};
 const S={
 en:{
- 'nav.trees':'Tree explorer','nav.trees.short':'Trees','nav.reports':'Report inbox','nav.reports.short':'Inbox','nav.mine':'My trees','nav.mine.short':'My trees',
+ 'mine.badge.ok':'All your plantings are acknowledged and well','mine.badge.wait':'Waiting for acknowledgement, or a tree to monitor','mine.badge.act':'A planting could not be verified, or a tree needs attention','nav.trees':'Tree explorer','nav.trees.short':'Trees','nav.reports':'Report inbox','nav.reports.short':'Inbox','nav.mine':'My trees','nav.mine.short':'My trees',
  'nav.verify':'Plantings to verify','nav.verify.short':'Verify','nav.staff':'Staff approvals','nav.staff.short':'Staff','nav.feedback':'Feedback','nav.feedback.short':'Feedback','nav.manage':'Manage','nav.help':'Help','nav.settings':'Settings',
  'brand.tag':'GROWING A LIVING RECORD','side.workspace':'COMMUNITY & COUNCIL TREE MAP','side.noteTitle':'Better care starts with knowing your trees.','side.noteText':'One shared record. From the first planting to the next inspection.','side.pilot':'Pilot workspace · Malaysia',
  'head.eyebrow':'OUR URBAN FOREST','head.title':'Every tree, a living record.','head.sub':'Find, document and care for trees across your communities.',
@@ -53,7 +53,7 @@ en:{
  'fb.title':'Send feedback','fb.hint':'Tell us what worked, what was confusing or what went wrong. Only FindMyTree administrators read this.','fb.message':'Your feedback','fb.placeholder':'What were you trying to do, and what happened?','fb.contact':'Phone or email (optional, if you would like a reply)','fb.send':'Send feedback','fb.signedIn':'You are signed in, so the FindMyTree team knows who sent this and can reply to your Google email.','fb.offline':'Sending feedback needs a connection. Please try again when you are online.','fb.thanks':'Thank you — your feedback was sent.'
 },
 ms:{
- 'nav.trees':'Peneroka pokok','nav.trees.short':'Pokok','nav.reports':'Peti laporan','nav.reports.short':'Laporan','nav.mine':'Pokok saya','nav.mine.short':'Pokok saya',
+ 'mine.badge.ok':'Semua penanaman anda telah diakui dan sihat','mine.badge.wait':'Menunggu pengakuan, atau pokok perlu dipantau','mine.badge.act':'Penanaman tidak dapat disahkan, atau pokok perlu perhatian','nav.trees':'Peneroka pokok','nav.trees.short':'Pokok','nav.reports':'Peti laporan','nav.reports.short':'Laporan','nav.mine':'Pokok saya','nav.mine.short':'Pokok saya',
  'nav.verify':'Penanaman untuk disahkan','nav.verify.short':'Sahkan','nav.staff':'Kelulusan kakitangan','nav.staff.short':'Staf','nav.feedback':'Maklum balas','nav.feedback.short':'Maklum balas','nav.manage':'Urus','nav.help':'Bantuan','nav.settings':'Tetapan',
  'brand.tag':'MEMBINA REKOD HIDUP','side.workspace':'PETA POKOK KOMUNITI & PBT','side.noteTitle':'Penjagaan yang lebih baik bermula dengan mengenali pokok anda.','side.noteText':'Satu rekod bersama. Dari penanaman pertama hingga pemeriksaan seterusnya.','side.pilot':'Ruang kerja perintis · Malaysia',
  'head.eyebrow':'HUTAN BANDAR KITA','head.title':'Setiap pokok, satu rekod hidup.','head.sub':'Cari, rekod dan jaga pokok di seluruh komuniti anda.',
@@ -99,7 +99,7 @@ ms:{
  'fb.title':'Hantar maklum balas','fb.hint':'Beritahu kami apa yang berfungsi, apa yang mengelirukan atau apa yang tidak kena. Hanya pentadbir FindMyTree membaca ini.','fb.message':'Maklum balas anda','fb.placeholder':'Apa yang anda cuba lakukan, dan apa yang berlaku?','fb.contact':'Telefon atau e-mel (pilihan, jika mahu balasan)','fb.send':'Hantar maklum balas','fb.signedIn':'Anda sudah log masuk, jadi pasukan FindMyTree tahu siapa yang menghantar ini dan boleh membalas ke e-mel Google anda.','fb.offline':'Menghantar maklum balas memerlukan sambungan. Sila cuba lagi apabila dalam talian.','fb.thanks':'Terima kasih — maklum balas anda telah dihantar.'
 },
 zh:{
- 'nav.trees':'树木浏览','nav.trees.short':'树木','nav.reports':'报告收件箱','nav.reports.short':'收件箱','nav.mine':'我的树','nav.mine.short':'我的树',
+ 'mine.badge.ok':'你种植的树都已确认且状况良好','mine.badge.wait':'等待确认，或有树需要观察','mine.badge.act':'有种植未能核实，或有树需要处理','nav.trees':'树木浏览','nav.trees.short':'树木','nav.reports':'报告收件箱','nav.reports.short':'收件箱','nav.mine':'我的树','nav.mine.short':'我的树',
  'nav.verify':'待核实的种植','nav.verify.short':'核实','nav.staff':'职员审批','nav.staff.short':'职员','nav.feedback':'反馈','nav.feedback.short':'反馈','nav.manage':'管理','nav.help':'帮助','nav.settings':'设置',
  'brand.tag':'成长中的活记录','side.workspace':'社区与地方政府树木地图','side.noteTitle':'了解你的树，才能更好地照顾它们。','side.noteText':'一份共享记录，从第一次种植到下一次检查。','side.pilot':'试点工作区 · 马来西亚',
  'head.eyebrow':'我们的城市森林','head.title':'每一棵树，都是一份活的记录。','head.sub':'在你的社区中寻找、记录和照顾树木。',
@@ -145,7 +145,7 @@ zh:{
  'fb.title':'发送反馈','fb.hint':'告诉我们哪些好用、哪些令人困惑或出了什么问题。只有 FindMyTree 管理员会阅读。','fb.message':'你的反馈','fb.placeholder':'你想做什么？发生了什么？','fb.contact':'电话或电子邮件（可选，如需回复）','fb.send':'发送反馈','fb.signedIn':'你已登录，因此 FindMyTree 团队知道是谁发送的，并可以回复到你的 Google 邮箱。','fb.offline':'发送反馈需要网络。请联网后再试。','fb.thanks':'谢谢，你的反馈已发送。'
 },
 ta:{
- 'nav.trees':'மரங்களைத் தேடு','nav.trees.short':'மரங்கள்','nav.reports':'புகார் பெட்டி','nav.reports.short':'புகார்கள்','nav.mine':'என் மரங்கள்','nav.mine.short':'என் மரங்கள்',
+ 'mine.badge.ok':'உங்கள் நடவுகள் அனைத்தும் ஏற்கப்பட்டு நலமாக உள்ளன','mine.badge.wait':'ஏற்புக்காகக் காத்திருக்கிறது, அல்லது ஒரு மரம் கண்காணிப்பில் உள்ளது','mine.badge.act':'ஒரு நடவைச் சரிபார்க்க முடியவில்லை, அல்லது ஒரு மரத்துக்குக் கவனம் தேவை','nav.trees':'மரங்களைத் தேடு','nav.trees.short':'மரங்கள்','nav.reports':'புகார் பெட்டி','nav.reports.short':'புகார்கள்','nav.mine':'என் மரங்கள்','nav.mine.short':'என் மரங்கள்',
  'nav.verify':'சரிபார்க்க வேண்டிய நடவுகள்','nav.verify.short':'சரிபார்','nav.staff':'பணியாளர் ஒப்புதல்கள்','nav.staff.short':'பணியாளர்','nav.feedback':'கருத்துகள்','nav.feedback.short':'கருத்து','nav.manage':'நிர்வாகம்','nav.help':'உதவி','nav.settings':'அமைப்புகள்',
  'brand.tag':'வளரும் உயிர்ப் பதிவு','side.workspace':'சமூக & உள்ளாட்சி மர வரைபடம்','side.noteTitle':'உங்கள் மரங்களை அறிவதே சிறந்த பராமரிப்பின் தொடக்கம்.','side.noteText':'ஒரே பகிர்ந்த பதிவு. முதல் நடவு முதல் அடுத்த ஆய்வு வரை.','side.pilot':'முன்னோட்டப் பணியிடம் · மலேசியா',
  'head.eyebrow':'நமது நகர்க் காடு','head.title':'ஒவ்வொரு மரமும் ஒரு உயிர்ப் பதிவு.','head.sub':'உங்கள் சமூகங்களில் உள்ள மரங்களைக் கண்டறிந்து, பதிவுசெய்து, பராமரியுங்கள்.',

@@ -32,6 +32,15 @@ async function open(browser,{user,admin=false,rows=[],refuse=false,geo={latitude
  try{
   // 1. Planter registers a tree they planted, with a nickname.
   const a=await open(browser,{user:PLANTER,rows:[acknowledged]});
+  // My trees badge: green when every planting is acknowledged and the tree is well.
+  const tone=async pg=>pg.locator('#mineCount').evaluate(e=>({n:e.textContent,tone:e.dataset.tone,bg:getComputedStyle(e).backgroundColor}));
+  assert.deepEqual(await tone(a.page),{n:'1',tone:'ok',bg:'rgb(47, 125, 79)'});
+  { // Amber while waiting; red once a planting could not be verified (the most urgent wins).
+   const w=await open(browser,{user:PLANTER,rows:[acknowledged,{...pending,planter:PLANTER}]});
+   assert.deepEqual(await tone(w.page),{n:'2',tone:'wait',bg:'rgb(226, 178, 63)'});await w.context.close();
+   const x=await open(browser,{user:PLANTER,rows:[{...pending,planter:PLANTER},{...acknowledged,status:'Not verified'}]});
+   assert.deepEqual(await tone(x.page),{n:'2',tone:'act',bg:'rgb(192, 86, 63)'});await x.context.close();
+  }
   const jpeg=await a.page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=2;return c.toDataURL('image/jpeg').split(',')[1];});
   // Dashboard cards open the matching trees.
   await a.page.locator('.stat[data-stat="healthy"]').click();
